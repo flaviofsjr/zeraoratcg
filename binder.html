@@ -199,7 +199,7 @@ function trkItem(i){
 function track(ev,data){
   if(!trk.on||!profile)return;
   data=data||{};
-  trk.q.push({event:ev,inventory_id:data.inventory_id||null,item_name:data.item_name||null,meta:data.meta||{}});
+  trk.q.push({event:ev,ts:Date.now(),inventory_id:data.inventory_id||null,item_name:data.item_name||null,meta:data.meta||{}});
   if(trk.q.length>=20)trkFlush();
   else if(!trk.t)trk.t=setTimeout(trkFlush,4000);
 }
@@ -283,7 +283,13 @@ function loadItems(userId){
     trkBindUi();
     var qp=new URLSearchParams(location.search),ref='';
     try{ref=document.referrer?new URL(document.referrer).hostname:'';}catch(e){}
-    track('page_view',{meta:{items:allItems.length,ref:ref,src:qp.get('src')||qp.get('utm_source')||null,device:window.innerWidth<700?'mobile':'desktop',returning:!!(function(){try{return localStorage.getItem('vcards_seen_'+getSlug());}catch(e){}})()}});
+    var pv={items:allItems.length,ref:ref,src:qp.get('src')||qp.get('utm_source')||null,device:window.innerWidth<700?'mobile':'desktop',returning:!!(function(){try{return localStorage.getItem('vcards_seen_'+getSlug());}catch(e){}})()};
+    try{pv.tz=Intl.DateTimeFormat().resolvedOptions().timeZone||null;}catch(e){}
+    pv.lang=navigator.language||null;
+    // Localidade aproximada (cidade/estado) pela Vercel; se demorar, registra a visita sem ela
+    var pvTs=Date.now(),pvDone=false;
+    function sendPv(g){if(pvDone)return;pvDone=true;if(g){pv.city=g.city||null;pv.region=g.region||null;pv.country=g.country||null;}track('page_view',{meta:pv});var last=trk.q[trk.q.length-1];if(last&&last.event==='page_view')last.ts=pvTs;}
+    if(trk.on){setTimeout(function(){sendPv(null);},2500);fetch('/api/geo').then(function(r){return r.ok?r.json():null;}).then(sendPv).catch(function(){sendPv(null);});}
     try{localStorage.setItem('vcards_seen_'+getSlug(),'1');}catch(e){}
   }).catch(function(){showNotFound();});
 }
@@ -464,7 +470,7 @@ function loadCart(){
   renderCartBadge();
 }
 function cartFromItem(i){
-  return {ids:i._ids.slice(),name:i.name,set_name:i.set_name||'',condition:i.condition||'',condition_mod:i.condition_mod||'',language:i.language||'',extras:i.extras||'',image_url:i.image_url||'',price:parseFloat(i.sale_price)||0,max:i.quantity_available||1,qty:1};
+  return {ids:i._ids.slice(),name:i.name,set_name:i.set_name||'',condition:i.condition||'',condition_mod:i.condition_mod||'',language:i.language||'',extras:i.extras||'',image_url:i.image_url||'',card_category:i.card_category||'',price:parseFloat(i.sale_price)||0,max:i.quantity_available||1,qty:1};
 }
 // Ao carregar o estoque, atualiza preço/quantidade dos itens do carrinho e tira o que saiu do fichário
 function syncCartWithStock(){
