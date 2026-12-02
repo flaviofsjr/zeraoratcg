@@ -205,6 +205,7 @@ tr:hover td{background:var(--bg2)}
     <div class="nav-tab" onclick="showPage('pedidos',this)"><i class="ti ti-shopping-cart"></i> Pedidos<span id="orderReqBadge" class="nav-badge" style="display:none" title="Pedidos novos do fichário">0</span></div>
     <div class="nav-tab" onclick="showPage('envios',this)"><i class="ti ti-truck"></i> Envios<span id="shipmentsBadge" class="nav-badge" style="display:none" title="Clientes a avisar">0</span></div>
     <div class="nav-tab" onclick="showPage('dre',this)"><i class="ti ti-chart-bar"></i> DRE</div>
+    <div class="nav-tab" id="navCaixa" style="display:none" onclick="showPage('caixa',this)"><i class="ti ti-building-bank"></i> Caixa</div>
     <div class="nav-tab" onclick="showPage('binder',this)"><i class="ti ti-layout-grid"></i> Binder</div>
     <div class="nav-tab" onclick="showPage('precificador',this)"><i class="ti ti-calculator"></i> Preco</div>
     <div class="nav-tab" onclick="showPage('cadastros',this)"><i class="ti ti-database"></i> Cadastros</div>
@@ -467,6 +468,71 @@ tr:hover td{background:var(--bg2)}
             <tr><td colspan="6"><div class="empty-state"><i class="ti ti-receipt-off"></i>Nenhuma despesa registrada</div></td></tr>
           </tbody>
         </table>
+      </div>
+    </div>
+
+    <!-- CAIXA (VCARDS) - so aparece para quem tem cash_settings -->
+    <div class="page" id="page-caixa">
+      <div class="section-header">
+        <h3>Caixa</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-secondary" style="width:auto" onclick="cashOpenMov('aporte')"><i class="ti ti-arrow-down-circle"></i> Aporte</button>
+          <button class="btn-secondary" style="width:auto" onclick="cashOpenMov('retirada')"><i class="ti ti-arrow-up-circle"></i> Retirada</button>
+          <button class="btn-secondary" style="width:auto" onclick="cashOpenMov('transferencia')"><i class="ti ti-arrows-exchange"></i> Transferência</button>
+          <button class="btn-secondary" style="width:auto" onclick="cashOpenMov('ajuste')"><i class="ti ti-adjustments"></i> Ajuste</button>
+          <button class="btn-secondary" style="width:auto" onclick="cashOpenAccountModal()"><i class="ti ti-building-bank"></i> Nova conta</button>
+          <button class="btn-primary" style="width:auto" onclick="cashOpenPay({mode:'receber'})"><i class="ti ti-cash"></i> Receber venda</button>
+          <button class="btn-primary" style="width:auto" onclick="cashOpenPay({mode:'pagar'})"><i class="ti ti-credit-card"></i> Pagar compra</button>
+        </div>
+      </div>
+      <div id="cashStartNote" style="font-size:12px;color:var(--text2);margin:-6px 0 12px"></div>
+      <div id="cashAccountCards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:1.25rem"></div>
+
+      <div style="display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:12px">
+        <button id="cashtab-extrato" onclick="cashShowTab('extrato')" style="padding:8px 20px;border:none;background:none;font-size:13px;font-weight:600;cursor:pointer;border-bottom:2px solid var(--amber);margin-bottom:-2px;color:var(--amber)">Extrato</button>
+        <button id="cashtab-pendencias" onclick="cashShowTab('pendencias')" style="padding:8px 20px;border:none;background:none;font-size:13px;font-weight:600;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:var(--text2)">A receber / A pagar <span id="cashPendBadge" class="nav-badge" style="display:none">0</span></button>
+        <button id="cashtab-conciliacao" onclick="cashShowTab('conciliacao')" style="padding:8px 20px;border:none;background:none;font-size:13px;font-weight:600;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;color:var(--text2)">Conciliação</button>
+      </div>
+
+      <div id="cash-extrato">
+        <div class="filters">
+          <select id="cashFilterAccount" onchange="cashRenderExtrato()"><option value="">Todas as contas</option></select>
+          <input type="month" id="cashFilterMonth" onchange="cashRenderExtrato()">
+          <select id="cashFilterKind" onchange="cashRenderExtrato()"><option value="">Todos os tipos</option></select>
+          <select id="cashFilterRec" onchange="cashRenderExtrato()"><option value="">Conciliados e não</option><option value="nao">Não conciliados</option><option value="sim">Conciliados</option></select>
+          <input type="text" id="cashFilterText" placeholder="Buscar descrição, pedido..." oninput="cashRenderExtrato()" style="width:200px">
+        </div>
+        <div class="table-wrap">
+          <table><thead><tr><th>Data</th><th>Conta</th><th>Tipo</th><th>Descrição</th><th>Pedidos</th><th style="text-align:right">Valor</th><th style="text-align:right" title="Saldo acumulado (filtre uma conta)">Saldo</th><th style="text-align:center" title="Conferido com o extrato do banco">Conc.</th><th></th></tr></thead>
+          <tbody id="cashExtratoTable"></tbody></table>
+        </div>
+        <div style="font-size:11px;color:var(--text3);margin-top:8px">O saldo acumulado aparece quando uma conta está filtrada. A lixeira estorna o movimento (e as pontas ligadas a ele); os pedidos que ele quitava voltam para "a receber/a pagar".</div>
+      </div>
+
+      <div id="cash-pendencias" style="display:none">
+        <div id="cashPendSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:1rem"></div>
+        <h4 style="margin:6px 0 8px">Vendas a receber</h4>
+        <div class="table-wrap"><table><thead><tr><th>Pedido</th><th>Data</th><th>Cliente</th><th>Itens</th><th style="text-align:right">Total</th><th style="text-align:right">Recebido</th><th style="text-align:right">Em aberto</th><th></th></tr></thead><tbody id="cashRecTable"></tbody></table></div>
+        <h4 style="margin:18px 0 8px">Compras a pagar</h4>
+        <div class="table-wrap"><table><thead><tr><th>Pedido</th><th>Data</th><th>Fornecedor</th><th>Itens</th><th style="text-align:right">Total</th><th style="text-align:right">Pago</th><th style="text-align:right">Em aberto</th><th></th></tr></thead><tbody id="cashPayTable"></tbody></table></div>
+        <h4 style="margin:18px 0 8px">Despesas e fretes sem pagamento lançado <span style="font-weight:400;font-size:12px;color:var(--text2)">(a partir do início do caixa)</span></h4>
+        <div class="table-wrap"><table><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th style="text-align:right">Valor</th><th></th></tr></thead><tbody id="cashExpTable"></tbody></table></div>
+      </div>
+
+      <div id="cash-conciliacao" style="display:none">
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;max-width:620px">
+          <div style="font-size:13px;color:var(--text2);margin-bottom:12px">Digite o saldo que aparece no extrato do banco numa data. O app compara com a soma dos movimentos até essa data.</div>
+          <div class="modal-grid">
+            <div class="form-field"><label>Conta</label><select id="cashRecAccount" onchange="cashCalcRecon()"></select></div>
+            <div class="form-field"><label>Data do extrato</label><input type="date" id="cashRecDate" onchange="cashCalcRecon()"></div>
+            <div class="form-field"><label>Saldo no banco (R$)</label><input type="number" id="cashRecBank" step="0.01" placeholder="0,00" oninput="cashCalcRecon()"></div>
+            <div class="form-field"><label>Saldo no app</label><input type="text" id="cashRecApp" readonly style="background:var(--bg2)"></div>
+          </div>
+          <div id="cashRecResult" style="margin-top:12px;font-size:14px;font-weight:600"></div>
+          <div style="margin-top:12px;display:flex;gap:8px">
+            <button class="btn-primary" style="width:auto" id="cashRecMarkBtn" onclick="cashMarkReconciled()" disabled><i class="ti ti-checks"></i> Marcar tudo até a data como conciliado</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1696,6 +1762,67 @@ tr:hover td{background:var(--bg2)}
   </div>
 </div>
 
+<!-- MODAL CAIXA: MOVIMENTO AVULSO (aporte, retirada, transferencia, ajuste) -->
+<div class="modal-bg" id="cashMovModal">
+  <div class="modal" style="max-width:480px">
+    <h3 id="cashMovTitle">Movimento</h3>
+    <input type="hidden" id="cm-kind">
+    <div class="modal-grid">
+      <div class="form-field"><label id="cm-account-label">Conta *</label><select id="cm-account"></select></div>
+      <div class="form-field" id="cm-to-wrap" style="display:none"><label>Para a conta *</label><select id="cm-to"></select></div>
+      <div class="form-field"><label>Data *</label><input type="date" id="cm-date"></div>
+      <div class="form-field"><label id="cm-amount-label">Valor (R$) *</label><input type="number" id="cm-amount" step="0.01" placeholder="0,00"></div>
+      <div class="form-field full"><label>Descrição</label><input type="text" id="cm-desc" maxlength="300" placeholder="Ex: Aporte inicial, tarifa do banco..."></div>
+      <div class="form-field full" id="cm-hint" style="font-size:12px;color:var(--text2)"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal('cashMovModal')">Cancelar</button>
+      <button class="btn-primary" style="width:auto" id="cm-save" onclick="cashSaveMov()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CAIXA: RECEBER VENDA / PAGAR COMPRA / PAGAR DESPESA OU FRETE -->
+<div class="modal-bg" id="cashPayModal">
+  <div class="modal modal-wide" style="max-width:760px">
+    <h3 id="cashPayTitle">Registrar recebimento</h3>
+    <div id="cp-intro" style="font-size:13px;color:var(--text2);margin:-4px 0 10px"></div>
+    <input type="hidden" id="cp-mode"><input type="hidden" id="cp-expense-id"><input type="hidden" id="cp-shipment-id">
+    <div class="modal-grid">
+      <div class="form-field full" id="cp-party-wrap"><label id="cp-party-label">Cliente</label><select id="cp-party" onchange="cashPayRenderOrders()"></select></div>
+      <div class="form-field full" id="cp-orders-wrap">
+        <label id="cp-orders-label">Pedidos em aberto</label>
+        <div class="table-wrap" style="max-height:260px;overflow:auto;margin:0"><table><thead><tr><th style="width:26px"></th><th>Pedido</th><th>Data</th><th id="cp-col-party">Cliente</th><th style="text-align:right">Em aberto</th><th style="text-align:right;width:120px">Valor agora</th></tr></thead><tbody id="cp-orders"></tbody></table></div>
+      </div>
+      <div class="form-field" id="cp-single-wrap" style="display:none"><label>Valor (R$) *</label><input type="number" id="cp-single-amount" step="0.01" oninput="cashPayUpdateTotal()"></div>
+      <div class="form-field"><label>Conta *</label><select id="cp-account" onchange="cashPayUpdateTotal()"></select></div>
+      <div class="form-field"><label>Data do dinheiro *</label><input type="date" id="cp-date"></div>
+      <div class="form-field full"><label>Descrição</label><input type="text" id="cp-desc" maxlength="300"></div>
+      <div class="form-field full" style="font-size:14px;font-weight:700" id="cp-total"></div>
+      <div class="form-field full" id="cp-socio-hint" style="display:none;font-size:12px;color:var(--text2);background:var(--bg2);border-radius:var(--radius);padding:8px 10px"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal('cashPayModal')" id="cp-cancel">Cancelar</button>
+      <button class="btn-primary" style="width:auto" id="cp-save" onclick="cashSavePay()">Registrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CAIXA: NOVA CONTA -->
+<div class="modal-bg" id="cashAccountModal">
+  <div class="modal" style="max-width:420px">
+    <h3>Nova conta</h3>
+    <div class="modal-grid">
+      <div class="form-field full"><label>Nome *</label><input type="text" id="ca-name" maxlength="60" placeholder="Ex: Nubank VCards, Espécie"></div>
+      <div class="form-field full"><label>Tipo *</label><select id="ca-kind"><option value="banco">Banco</option><option value="especie">Dinheiro em espécie</option><option value="pago_pelo_socio">Pago pelo sócio (passagem)</option></select></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal('cashAccountModal')">Cancelar</button>
+      <button class="btn-primary" style="width:auto" onclick="cashSaveAccount()">Criar conta</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-bg" id="expenseModal">
   <div class="modal" style="max-width:480px">
     <h3 id="expenseModalTitle">Nova Despesa</h3>
@@ -2066,6 +2193,7 @@ function showPage(p,el){
     if(p==='despesas'){loadExpenses();}
     if(p==='envios'){loadShipments().then(maybeAutoRefreshTracking);}
     if(p==='pedidos'){loadOrderRequests();}
+    if(p==='caixa'){cashLoadData().then(cashRenderPage);}
     if(p==='cadastros'){loadSuppliers();loadCustomers();loadProducts();setTimeout(runMigration,1000);}
     if(p==='colecao'){currentCollectionId=null;document.getElementById('colecaoDetailView').style.display='none';document.getElementById('colecaoListView').style.display='block';loadPersonalCollections().then(renderCollectionsList);}
   }catch(err){console.error('showPage error:',err);}
@@ -2134,7 +2262,7 @@ function orderCell(kind,n){
   if(n==null)return '<span style="color:var(--text3)">-</span>';
   var target=kind==='sale'?'filterSaleOrder':'filterPurOrder';
   var render=kind==='sale'?'renderSales':'renderPurchases';
-  return '<span class="order-badge" title="Mostrar só este pedido" onclick="event.stopPropagation();document.getElementById(\''+target+'\').value=\''+n+'\';'+render+'()">'+orderCode(kind,n)+'</span>'+(kind==='sale'?' <a href="/pedido?pv='+n+'" target="_blank" title="Ver pedido com fotos" onclick="event.stopPropagation()" style="color:var(--text3);text-decoration:none"><i class="ti ti-photo"></i></a>':'');
+  return '<span class="order-badge" title="Mostrar só este pedido" onclick="event.stopPropagation();document.getElementById(\''+target+'\').value=\''+n+'\';'+render+'()">'+orderCode(kind,n)+'</span>'+(kind==='sale'?' <a href="/pedido?pv='+n+'" target="_blank" title="Ver pedido com fotos" onclick="event.stopPropagation()" style="color:var(--text3);text-decoration:none"><i class="ti ti-photo"></i></a>':'')+(typeof cashOrderChip==='function'?cashOrderChip(kind,n):'');
 }
 // Filtro da coluna: aceita "198", "PV-0198", "pv198"
 function orderFilterMatch(kind,n,q){
@@ -2638,11 +2766,13 @@ async function saveShipment(){
   if(becameDelivered)afterShipmentDelivered(r.data);
   // Envio novo (ou codigo alterado) com rastreio: consulta na hora para preencher datas e local
   else if(r.data&&r.data.tracking_code&&r.data.carrier!=='Entrega local'&&(!old||old.tracking_code!==r.data.tracking_code))refreshShipmentTracking(true,[r.data.id]);
+  if(!becameDelivered)cashPromptAfterShipment(r.data);
 }
 
 async function deleteShipment(id){
   var s=shipments.filter(function(x){return x.id===id;})[0];
   if(!s)return;
+  if(cashBlockDelete('shipment',id))return;
   if(!confirm('Excluir o envio de/para "'+shipCounterpart(s)+'"'+(s.tracking_code?' ('+s.tracking_code+')':'')+'?\n\nAs vendas, compras e o estoque não são alterados.'))return;
   var r=await sb.from('shipments').delete().eq('id',id);
   if(r.error){showToast('Erro ao excluir','error');return;}
@@ -2999,14 +3129,16 @@ async function saveExpense(){
   };
 
   var r = id ? await sb.from('expenses').update(payload).eq('id',id)
-              : await sb.from('expenses').insert(payload);
+              : await sb.from('expenses').insert(payload).select().single();
   if(r.error){ showToast('Erro ao salvar','error'); return; }
   showToast(id ? 'Despesa atualizada!' : 'Despesa registrada!');
   closeModal('expenseModal');
   await loadExpenses();
+  if(id) cashWarnExpenseEdit(id, amount); else cashPromptAfterExpense(r.data);
 }
 
 async function deleteExpense(id){
+  if(cashBlockDelete('expense',id)) return;
   if(!confirm('Excluir esta despesa?')) return;
   await sb.from('expenses').delete().eq('id',id);
   showToast('Despesa removida');
@@ -3529,7 +3661,7 @@ function selectWishlistProduct(id){
 }
 
 function loadAll(){
-  Promise.all([loadPurchases(),loadInventory(),loadSales(),loadProfile(),loadProducts(),loadExpenses(),loadSuppliers(),loadCustomers(),loadWishlist(),loadPersonalCollections(),loadStockSnapshots(),loadShipments(),loadOrderRequests()]).then(function(){updateSupplierFilter();renderSales();renderPurchases();renderInventory();loadDashboard();renderStockEvolution();saveDailySnapshot();renderShipments();});
+  Promise.all([loadPurchases(),loadInventory(),loadSales(),loadProfile(),loadProducts(),loadExpenses(),loadSuppliers(),loadCustomers(),loadWishlist(),loadPersonalCollections(),loadStockSnapshots(),loadShipments(),loadOrderRequests(),cashInit()]).then(function(){updateSupplierFilter();renderSales();renderPurchases();renderInventory();loadDashboard();renderStockEvolution();saveDailySnapshot();renderShipments();});
 }
 
 // ==================== COLECAO PESSOAL (FICHARIO) ====================
@@ -4274,6 +4406,7 @@ async function saveMpPurchases(){
   else{showToast(ok+' compra(s) registrada(s) com sucesso!');}
   closeModal('mpPurchaseModal');
   loadAll();
+  if(ok&&!pIsTrade)cashPromptAfterOrder('purchase',mpPurOrderNo,pDate);
 }
 
 function renderInventory(){
@@ -4714,6 +4847,7 @@ function savePurchase(){
         unlockBtn();
         resetPurchaseForm();
         loadAll();
+        if(!pIsTrade)cashPromptAfterOrder('purchase',r.data&&r.data[0]?r.data[0].order_no:null,pDate);
       }).catch(function(errIns){
         finishError('Compra salva mas erro ao adicionar ao estoque',errIns);
         closeModal('purchaseModal');resetPurchaseForm();loadAll();
@@ -5146,13 +5280,14 @@ function saveSale(){
   };
   var sOrderNo=selectedOrderNo('s-order');if(sOrderNo)salePayload.order_no=sOrderNo;
 
-  sb.from('sales').insert(salePayload).then(function(r){
+  sb.from('sales').insert(salePayload).select('order_no').then(function(r){
     if(r.error){showToast(r.error.code==='P0001'?r.error.message:'Erro ao registrar venda','error');return;}
     var newQty=(inv.quantity_available||0)-qty;
     sb.from('inventory').update({quantity_available:newQty}).eq('id',invId).then(function(){
       showToast('Venda registrada! Estoque atualizado.');
       closeModal('saleModal');
       loadAll();
+      if(!salePayload.is_trade)cashPromptAfterOrder('sale',r.data&&r.data[0]?r.data[0].order_no:null,salePayload.sale_date);
     });
   });
 }
@@ -5441,6 +5576,7 @@ async function saveMpSales(){
   pendingOrderRequestId=null;
   closeModal('mpSaleModal');
   loadAll();
+  if(ok&&!isTrade)cashPromptAfterOrder('sale',mpSaleOrderNo,saleDate);
 }
 
 
@@ -5474,6 +5610,8 @@ function duplicatePurchase(id){
 }
 
 function deletePurchase(id){
+  var _cp=purchases.filter(function(x){return x.id===id;})[0];
+  if(_cp&&cashBlockDelete('purchase',_cp.order_no))return;
   if(!confirm('Excluir esta compra? O item correspondente sai do estoque.'))return;
   var p=purchases.filter(function(x){return x.id===id;})[0];
   // IMPORTANTE: apagar o estoque ANTES da compra. A FK inventory.purchase_id e ON DELETE SET NULL,
@@ -5504,6 +5642,8 @@ function deletePurchase(id){
 }
 
 function deleteSale(id){
+  var _cs=sales.filter(function(x){return x.id===id;})[0];
+  if(_cs&&cashBlockDelete('sale',_cs.order_no))return;
   if(!confirm('Excluir esta venda? O item volta ao estoque.'))return;
   var sale=sales.filter(function(x){return x.id===id;})[0];
   sb.from('sales').delete().eq('id',id).then(function(){
@@ -5562,6 +5702,7 @@ function updateBulkSalesBar(){
 async function bulkCancelSales(){
   var ids=Array.from(selectedSaleIds);
   if(!ids.length)return;
+  for(var _k=0;_k<ids.length;_k++){var _bs=sales.filter(function(x){return x.id===ids[_k];})[0];if(_bs&&cashBlockDelete('sale',_bs.order_no))return;}
   if(!confirm('Cancelar '+ids.length+' venda(s) selecionada(s)? O(s) item(ns) volta(m) ao estoque.'))return;
   var btn=document.getElementById('bulkCancelBtn');
   if(btn){btn.disabled=true;btn.innerHTML='<i class="ti ti-loader-2"></i> Cancelando...';}
@@ -6919,7 +7060,7 @@ async function vrConfirm(){
     delivered:false
   };
 
-  var r=await sb.from('sales').insert(salePayload);
+  var r=await sb.from('sales').insert(salePayload).select('order_no');
   if(r.error){showToast('Erro ao registrar venda','error');console.error(r.error);return;}
 
   // Decrement inventory
@@ -6929,6 +7070,7 @@ async function vrConfirm(){
   showToast('Venda registrada! '+inv.name+' — '+fmt(price));
   closeModal('vendaRapidaModal');
   loadAll();
+  cashPromptAfterOrder('sale',r.data&&r.data[0]?r.data[0].order_no:null,today);
 }
 
 
@@ -8460,6 +8602,7 @@ var invSortField=null,invSortAsc=true,purSortField=null,purSortAsc=true;
 var salSortField=null,salSortAsc=true;
 
 function toggleSaleField(id,field,value){
+  if(field==='paid'&&typeof cashHandleSalePaidToggle==='function'&&cashHandleSalePaidToggle(id,value))return;
   var upd={};
   upd[field]=value;
   sb.from('sales').update(upd).eq('id',id).then(function(r){
@@ -8854,6 +8997,568 @@ async function grSaveAsReal(){
   var btn=document.getElementById('grRealBtn');if(btn){btn.disabled=true;btn.innerHTML='<i class="ti ti-loader-2"></i> Salvando...';}
   try{var n=await rpUpload(grLast.invId,files);showToast(n+' foto(s) salva(s) no anuncio');if(btn)btn.innerHTML='<i class="ti ti-check"></i> Fotos salvas';renderInventory();}
   catch(e){showToast(e.message||String(e),'error');if(btn){btn.disabled=false;btn.innerHTML='<i class="ti ti-camera"></i> Usar fotos no anúncio';}}
+}
+
+// ============================================================
+// CAIXA (VCARDS) - Fase 1 da estrutura financeira 2027
+// So aparece para quem tem linha em cash_settings. O extrato (cash_movements) e a
+// fonte da verdade do dinheiro; cash_allocations diz quais PV/PC cada movimento quita.
+// ============================================================
+var cashEnabled=false,cashSettings=null,cashAccounts=[],cashMovements=[],cashAllocations=[],cashOpenOrders=[],cashOpenMap={};
+var cashTab='extrato',cpState=null;
+var CASH_KIND_LABELS={aporte:'Aporte',retirada:'Retirada',venda_recebida:'Venda recebida',compra_paga:'Compra paga',frete_pago:'Frete pago',despesa_paga:'Despesa paga',transferencia:'Transferência',ajuste:'Ajuste'};
+var CASH_ACC_KIND_LABELS={banco:'Banco',especie:'Espécie',pago_pelo_socio:'Pago pelo sócio'};
+
+function cashToday(){return shipToday();}
+function cashActive(){return !!(cashEnabled&&cashSettings&&cashToday()>=cashSettings.cash_start_date);}
+function cashFmtDate(d){if(!d)return '-';var p=String(d).slice(0,10).split('-');return p[2]+'/'+p[1]+'/'+p[0];}
+function cashRound(v){return Math.round((parseFloat(v)||0)*100)/100;}
+function cashAcc(id){return cashAccounts.filter(function(a){return a.id===id;})[0]||null;}
+function cashNewGroupId(){
+  if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==='x'?r:(r&0x3|0x8)).toString(16);});
+}
+
+async function cashInit(){
+  if(!currentUser)return;
+  var r=await sb.from('cash_settings').select('*').eq('user_id',currentUser.id).maybeSingle();
+  cashEnabled=!r.error&&!!r.data;
+  cashSettings=cashEnabled?r.data:null;
+  var nav=document.getElementById('navCaixa');
+  if(nav)nav.style.display=cashEnabled?'':'none';
+  if(!cashEnabled)return;
+  await cashLoadData();
+}
+
+async function cashLoadData(){
+  if(!cashEnabled||!currentUser)return;
+  var uid=currentUser.id;
+  var res=await Promise.all([
+    sb.from('cash_accounts').select('*').eq('user_id',uid).order('sort_order').order('name'),
+    fetchAllRows(function(){return sb.from('cash_movements').select('*').eq('user_id',uid).order('movement_date',{ascending:false}).order('created_at',{ascending:false}).order('id');},'caixa'),
+    fetchAllRows(function(){return sb.from('cash_allocations').select('*').eq('user_id',uid).order('id');},'alocações do caixa'),
+    sb.from('v_order_balances').select('*').eq('user_id',uid).gt('open_amount',0).order('order_date').order('order_no')
+  ]);
+  if(res[0].error||res[3].error){console.error('Erro ao carregar caixa',res[0].error||res[3].error);}
+  cashAccounts=res[0].data||[];
+  cashMovements=res[1].data||[];
+  cashAllocations=res[2].data||[];
+  cashOpenOrders=res[3].data||[];
+  cashOpenMap={};
+  cashOpenOrders.forEach(function(o){cashOpenMap[o.target_kind+':'+o.order_no]=o;});
+}
+
+function cashAccountBalance(accId,uptoDate){
+  return cashRound(cashMovements.reduce(function(a,m){
+    if(m.account_id!==accId)return a;
+    if(uptoDate&&m.movement_date>uptoDate)return a;
+    return a+parseFloat(m.amount||0);
+  },0));
+}
+
+// ---------- Ganchos usados pelas telas existentes ----------
+// Chip "a receber / a pagar" ao lado do numero do pedido nas listas
+function cashOrderChip(kind,n){
+  if(!cashActive()||n==null)return '';
+  var o=cashOpenMap[(kind==='sale'?'pedido_venda':'pedido_compra')+':'+n];
+  if(!o)return '';
+  var isSale=kind==='sale';
+  return ' <span title="Registrar '+(isSale?'recebimento':'pagamento')+' no Caixa" onclick="event.stopPropagation();cashOpenPay({mode:\''+(isSale?'receber':'pagar')+'\',orderNos:['+n+']})" style="display:inline-block;font-size:10px;font-weight:700;border-radius:6px;padding:0 5px;cursor:pointer;white-space:nowrap;background:'+(isSale?'#FAEEDA;color:#633806':'#FCEBEB;color:#791F1F')+'">'+(isSale?'a receber ':'a pagar ')+fmt(o.open_amount)+'</span>';
+}
+
+// Botao "pago" das vendas: com o caixa ativo, marcar como pago abre o recebimento
+function cashHandleSalePaidToggle(id,value){
+  if(!cashActive())return false;
+  var s=sales.filter(function(x){return x.id===id;})[0];
+  if(!s||s.order_no==null)return false;
+  if(value){
+    if(!cashOpenMap['pedido_venda:'+s.order_no])return false;
+    cashOpenPay({mode:'receber',orderNos:[s.order_no]});
+    return true;
+  }
+  var has=cashAllocations.some(function(a){return a.target_kind==='pedido_venda'&&a.order_no===s.order_no;});
+  if(has){showToast('Este pedido tem recebimento no Caixa. Para desmarcar, estorne o recebimento na aba Caixa.','error');return true;}
+  return false;
+}
+
+// Depois de registrar venda/compra: pergunta se o dinheiro ja entrou/saiu
+async function cashPromptAfterOrder(kind,orderNo,orderDate){
+  if(!cashActive()||!orderNo)return;
+  if(orderDate&&orderDate<cashSettings.cash_start_date)return;
+  await cashLoadData();
+  if(!cashOpenMap[(kind==='sale'?'pedido_venda':'pedido_compra')+':'+orderNo])return;
+  cashOpenPay({mode:kind==='sale'?'receber':'pagar',orderNos:[orderNo],justSaved:true});
+}
+
+async function cashPromptAfterExpense(exp){
+  if(!cashActive()||!exp||!exp.id)return;
+  if(exp.expense_date<cashSettings.cash_start_date)return;
+  if(cashMovements.some(function(m){return m.expense_id===exp.id;}))return;
+  cashOpenPay({mode:'despesa',expenseId:exp.id,amount:exp.amount,date:exp.expense_date,desc:exp.description,justSaved:true});
+}
+
+function cashWarnExpenseEdit(expId,newAmount){
+  if(!cashEnabled)return;
+  var ms=cashMovements.filter(function(m){return m.expense_id===expId;});
+  if(!ms.length)return;
+  var paid=-ms.reduce(function(a,m){return a+parseFloat(m.amount||0);},0);
+  if(Math.abs(paid-newAmount)>0.005)showToast('Atenção: o pagamento lançado no Caixa ('+fmt(paid)+') ficou diferente do novo valor da despesa. Estorne e lance de novo na aba Caixa.','error');
+}
+
+async function cashPromptAfterShipment(sh){
+  if(!cashActive()||!sh||sh.direction!=='saida')return;
+  var cost=parseFloat(sh.shipping_cost||0);
+  if(!(cost>0))return;
+  var d=sh.shipped_date||cashToday();
+  if(d<cashSettings.cash_start_date)return;
+  if(cashMovements.some(function(m){return m.shipment_id===sh.id;}))return;
+  cashOpenPay({mode:'frete',shipmentId:sh.id,amount:cost,date:d,desc:'Frete '+(sh.carrier||'')+' — '+(typeof shipCounterpart==='function'?shipCounterpart(sh):''),justSaved:true});
+}
+
+// Bloqueia exclusao de registros que ja tem dinheiro lancado no caixa
+function cashBlockDelete(kind,ref){
+  if(!cashEnabled||ref==null)return false;
+  var msg=null;
+  if(kind==='sale'||kind==='purchase'){
+    var tk=kind==='sale'?'pedido_venda':'pedido_compra';
+    if(cashAllocations.some(function(a){return a.target_kind===tk&&a.order_no===ref;}))
+      msg='O pedido '+orderCode(kind,ref)+' tem '+(kind==='sale'?'recebimento':'pagamento')+' lançado no Caixa.\n\nEstorne esse movimento na aba Caixa antes de excluir ou cancelar itens do pedido.';
+  }else if(kind==='expense'){
+    if(cashMovements.some(function(m){return m.expense_id===ref;}))msg='Esta despesa tem pagamento lançado no Caixa.\n\nEstorne o pagamento na aba Caixa antes de excluir a despesa.';
+  }else if(kind==='shipment'){
+    if(cashMovements.some(function(m){return m.shipment_id===ref;}))msg='Este envio tem frete pago lançado no Caixa.\n\nEstorne o frete na aba Caixa antes de excluir o envio.';
+  }
+  if(msg){alert(msg);return true;}
+  return false;
+}
+
+// ---------- Tela Caixa ----------
+function cashShowTab(t){
+  cashTab=t;
+  ['extrato','pendencias','conciliacao'].forEach(function(x){
+    document.getElementById('cash-'+x).style.display=x===t?'block':'none';
+    var b=document.getElementById('cashtab-'+x);
+    b.style.borderBottomColor=x===t?'var(--amber)':'transparent';
+    b.style.color=x===t?'var(--amber)':'var(--text2)';
+  });
+  if(t==='extrato')cashRenderExtrato();
+  if(t==='pendencias')cashRenderPendencias();
+  if(t==='conciliacao')cashRenderConciliacao();
+}
+
+function cashAccountOptions(selId,opts){
+  opts=opts||{};
+  var sel=document.getElementById(selId);if(!sel)return;
+  var keep=sel.value;
+  var list=cashAccounts.filter(function(a){return a.active&&(!opts.noSocio||a.kind!=='pago_pelo_socio');});
+  sel.innerHTML=(opts.all?'<option value="">Todas as contas</option>':'')+list.map(function(a){return '<option value="'+a.id+'">'+escShip(a.name)+'</option>';}).join('');
+  if(keep&&list.some(function(a){return a.id===keep;}))sel.value=keep;
+}
+
+function cashRenderPage(){
+  if(!cashEnabled)return;
+  var note=document.getElementById('cashStartNote');
+  if(note)note.innerHTML=cashActive()
+    ?'Caixa ativo desde '+cashFmtDate(cashSettings.cash_start_date)+'. Pedidos anteriores a essa data contam como quitados fora do caixa (exceto vendas não pagas).'
+    :'O caixa começa em <b>'+cashFmtDate(cashSettings.cash_start_date)+'</b>. Até lá as listas de vendas e compras funcionam como antes; o que for lançado aqui antes dessa data é teste e pode ser estornado.';
+  // Cartoes de saldo
+  var cards=cashAccounts.filter(function(a){return a.active;}).map(function(a){
+    var bal=cashAccountBalance(a.id);
+    var pend=cashMovements.filter(function(m){return m.account_id===a.id&&!m.reconciled;}).length;
+    return '<div class="metric" style="cursor:pointer" onclick="document.getElementById(\'cashFilterAccount\').value=\''+a.id+'\';cashShowTab(\'extrato\')">'
+      +'<div class="metric-label"><i class="ti '+(a.kind==='banco'?'ti-building-bank':a.kind==='especie'?'ti-cash':'ti-user')+'"></i> '+escShip(a.name)+'</div>'
+      +'<div class="metric-value '+(bal<0?'red':'')+'">'+fmt(bal)+'</div>'
+      +'<div style="font-size:11px;color:var(--text3);margin-top:4px">'+CASH_ACC_KIND_LABELS[a.kind]+(a.kind!=='pago_pelo_socio'&&pend?' · '+pend+' não conciliado(s)':'')+'</div></div>';
+  });
+  var total=cashAccounts.filter(function(a){return a.kind!=='pago_pelo_socio';}).reduce(function(s,a){return s+cashAccountBalance(a.id);},0);
+  cards.unshift('<div class="metric"><div class="metric-label"><i class="ti ti-wallet"></i> Caixa total</div><div class="metric-value '+(total<0?'red':'green')+'">'+fmt(total)+'</div><div style="font-size:11px;color:var(--text3);margin-top:4px">'+cashMovements.length+' movimento(s)</div></div>');
+  document.getElementById('cashAccountCards').innerHTML=cards.join('');
+  // Filtros
+  cashAccountOptions('cashFilterAccount',{all:true});
+  var kf=document.getElementById('cashFilterKind');
+  if(kf&&kf.options.length<=1)kf.innerHTML='<option value="">Todos os tipos</option>'+Object.keys(CASH_KIND_LABELS).map(function(k){return '<option value="'+k+'">'+CASH_KIND_LABELS[k]+'</option>';}).join('');
+  cashUpdatePendBadge();
+  cashShowTab(cashTab);
+}
+
+function cashAllocCodesByMovement(){
+  var map={};
+  cashAllocations.forEach(function(a){
+    var k=a.target_kind==='pedido_venda'||a.target_kind==='frete_cobrado'?'sale':'purchase';
+    (map[a.movement_id]=map[a.movement_id]||[]).push(orderCode(k,a.order_no)+(a.target_kind==='frete_cobrado'?' (frete)':''));
+  });
+  return map;
+}
+
+function cashRenderExtrato(){
+  var tb=document.getElementById('cashExtratoTable');if(!tb)return;
+  var fAcc=document.getElementById('cashFilterAccount').value;
+  var fMonth=document.getElementById('cashFilterMonth').value;
+  var fKind=document.getElementById('cashFilterKind').value;
+  var fRec=document.getElementById('cashFilterRec').value;
+  var fText=(document.getElementById('cashFilterText').value||'').toLowerCase().trim();
+  var codes=cashAllocCodesByMovement();
+  // Saldo acumulado da conta filtrada (ordem cronologica)
+  var running={};
+  if(fAcc){
+    var asc=cashMovements.filter(function(m){return m.account_id===fAcc;}).slice().sort(function(a,b){
+      return a.movement_date<b.movement_date?-1:a.movement_date>b.movement_date?1:(a.created_at<b.created_at?-1:a.created_at>b.created_at?1:0);
+    });
+    var acc=0;asc.forEach(function(m){acc+=parseFloat(m.amount||0);running[m.id]=cashRound(acc);});
+  }
+  var list=cashMovements.filter(function(m){
+    if(fAcc&&m.account_id!==fAcc)return false;
+    if(fMonth&&String(m.movement_date).indexOf(fMonth)!==0)return false;
+    if(fKind&&m.kind!==fKind)return false;
+    if(fRec==='sim'&&!m.reconciled)return false;
+    if(fRec==='nao'&&m.reconciled)return false;
+    if(fText){
+      var hay=((m.description||'')+' '+(codes[m.id]||[]).join(' ')+' '+(m.notes||'')).toLowerCase();
+      if(hay.indexOf(fText)===-1)return false;
+    }
+    return true;
+  });
+  if(!list.length){tb.innerHTML='<tr><td colspan="9"><div class="empty-state"><i class="ti ti-cash-off"></i>Nenhum movimento</div></td></tr>';return;}
+  tb.innerHTML=list.map(function(m){
+    var a=cashAcc(m.account_id);
+    var v=parseFloat(m.amount||0);
+    var cs=(codes[m.id]||[]).map(function(c){return '<span class="order-badge">'+c+'</span>';}).join(' ');
+    return '<tr>'
+      +'<td>'+cashFmtDate(m.movement_date)+'</td>'
+      +'<td>'+escShip(a?a.name:'?')+'</td>'
+      +'<td>'+(CASH_KIND_LABELS[m.kind]||m.kind)+(m.group_id?' <i class="ti ti-link" style="color:var(--text3)" title="Lançado junto com outra ponta"></i>':'')+'</td>'
+      +'<td>'+escShip(m.description||'')+'</td>'
+      +'<td>'+cs+'</td>'
+      +'<td style="text-align:right;font-weight:600;color:'+(v>=0?'var(--success)':'var(--danger)')+'">'+fmt(v)+'</td>'
+      +'<td style="text-align:right;color:var(--text2)">'+(fAcc?fmt(running[m.id]):'')+'</td>'
+      +'<td style="text-align:center"><button onclick="cashToggleRec(\''+m.id+'\')" style="font-size:16px;background:none;border:none;cursor:pointer" title="'+(m.reconciled?'Conciliado em '+cashFmtDate(m.reconciled_at):'Marcar como conciliado')+'">'+(m.reconciled?'✅':'⬜')+'</button></td>'
+      +'<td><button class="btn-danger" onclick="cashDeleteMov(\''+m.id+'\')" title="Estornar movimento"><i class="ti ti-trash"></i></button></td>'
+      +'</tr>';
+  }).join('');
+}
+
+function cashPendingExpenses(){
+  if(!cashEnabled)return [];
+  var start=cashSettings.cash_start_date,out=[];
+  var paidExp={},paidShip={};
+  cashMovements.forEach(function(m){if(m.expense_id)paidExp[m.expense_id]=1;if(m.shipment_id)paidShip[m.shipment_id]=1;});
+  (typeof expenses!=='undefined'?expenses:[]).forEach(function(e){
+    if(e.expense_date>=start&&!paidExp[e.id])out.push({type:'despesa',id:e.id,date:e.expense_date,desc:e.description+(e.category?' ('+e.category+')':''),amount:parseFloat(e.amount||0)});
+  });
+  (typeof shipments!=='undefined'?shipments:[]).forEach(function(s){
+    var cost=parseFloat(s.shipping_cost||0);
+    var d=s.shipped_date||String(s.created_at||'').slice(0,10);
+    if(s.direction==='saida'&&cost>0&&d>=start&&!paidShip[s.id])out.push({type:'frete',id:s.id,date:d,desc:'Frete '+(s.carrier||'')+' — '+(typeof shipCounterpart==='function'?shipCounterpart(s):''),amount:cost});
+  });
+  return out.sort(function(a,b){return a.date<b.date?-1:1;});
+}
+
+function cashUpdatePendBadge(){
+  var n=cashOpenOrders.length+cashPendingExpenses().length;
+  var b=document.getElementById('cashPendBadge');
+  if(b){b.textContent=n;b.style.display=n?'':'none';}
+}
+
+function cashRenderPendencias(){
+  var rec=cashOpenOrders.filter(function(o){return o.target_kind==='pedido_venda';});
+  var pay=cashOpenOrders.filter(function(o){return o.target_kind==='pedido_compra';});
+  var exps=cashPendingExpenses();
+  var sum=function(l,k){return l.reduce(function(a,x){return a+parseFloat(x[k]||0);},0);};
+  document.getElementById('cashPendSummary').innerHTML=
+    '<div class="metric"><div class="metric-label"><i class="ti ti-arrow-down-circle"></i> A receber</div><div class="metric-value amber">'+fmt(sum(rec,'open_amount'))+'</div><div style="font-size:11px;color:var(--text3);margin-top:4px">'+rec.length+' pedido(s)</div></div>'
+    +'<div class="metric"><div class="metric-label"><i class="ti ti-arrow-up-circle"></i> A pagar</div><div class="metric-value red">'+fmt(sum(pay,'open_amount'))+'</div><div style="font-size:11px;color:var(--text3);margin-top:4px">'+pay.length+' pedido(s)</div></div>'
+    +'<div class="metric"><div class="metric-label"><i class="ti ti-receipt"></i> Despesas/fretes sem pagamento</div><div class="metric-value red">'+fmt(sum(exps,'amount'))+'</div><div style="font-size:11px;color:var(--text3);margin-top:4px">'+exps.length+' lançamento(s)</div></div>';
+  var row=function(o,kind){
+    return '<tr><td><span class="order-badge">'+orderCode(kind,o.order_no)+'</span>'+(o.before_cash_start?' <span style="font-size:10px;color:var(--text3)">antes do caixa</span>':'')+'</td><td>'+cashFmtDate(o.order_date)+'</td><td>'+escShip(o.counterpart||'-')+'</td><td>'+o.items+'</td>'
+      +'<td style="text-align:right">'+fmt(o.total)+'</td><td style="text-align:right">'+fmt(o.allocated)+'</td><td style="text-align:right;font-weight:700">'+fmt(o.open_amount)+'</td>'
+      +'<td><button class="btn-small" onclick="cashOpenPay({mode:\''+(kind==='sale'?'receber':'pagar')+'\',orderNos:['+o.order_no+']})">'+(kind==='sale'?'Receber':'Pagar')+'</button></td></tr>';
+  };
+  var empty=function(c,t){return '<tr><td colspan="'+c+'"><div class="empty-state" style="padding:14px"><i class="ti ti-check"></i>'+t+'</div></td></tr>';};
+  document.getElementById('cashRecTable').innerHTML=rec.length?rec.map(function(o){return row(o,'sale');}).join(''):empty(8,'Nada a receber');
+  document.getElementById('cashPayTable').innerHTML=pay.length?pay.map(function(o){return row(o,'purchase');}).join(''):empty(8,'Nada a pagar');
+  document.getElementById('cashExpTable').innerHTML=exps.length?exps.map(function(e){
+    return '<tr><td>'+cashFmtDate(e.date)+'</td><td>'+(e.type==='despesa'?'Despesa':'Frete de envio')+'</td><td>'+escShip(e.desc)+'</td><td style="text-align:right;font-weight:700">'+fmt(e.amount)+'</td>'
+      +'<td><button class="btn-small" onclick="cashOpenPayPending(\''+e.type+'\',\''+e.id+'\')">Pagar</button></td></tr>';
+  }).join(''):empty(5,'Tudo lançado');
+}
+
+function cashOpenPayPending(type,id){
+  var e=cashPendingExpenses().filter(function(x){return x.type===type&&x.id===id;})[0];
+  if(!e)return;
+  cashOpenPay(type==='despesa'?{mode:'despesa',expenseId:id,amount:e.amount,date:e.date,desc:e.desc}:{mode:'frete',shipmentId:id,amount:e.amount,date:e.date,desc:e.desc});
+}
+
+function cashRenderConciliacao(){
+  cashAccountOptions('cashRecAccount',{noSocio:true});
+  var d=document.getElementById('cashRecDate');if(!d.value)d.value=cashToday();
+  cashCalcRecon();
+}
+
+function cashCalcRecon(){
+  var acc=document.getElementById('cashRecAccount').value;
+  var d=document.getElementById('cashRecDate').value;
+  var bankRaw=document.getElementById('cashRecBank').value;
+  var appBal=acc&&d?cashAccountBalance(acc,d):0;
+  document.getElementById('cashRecApp').value=fmt(appBal);
+  var out=document.getElementById('cashRecResult'),btn=document.getElementById('cashRecMarkBtn');
+  if(bankRaw===''||!acc||!d){out.textContent='';btn.disabled=true;return;}
+  var diff=cashRound(parseFloat(bankRaw)-appBal);
+  if(Math.abs(diff)<0.005){out.innerHTML='<span style="color:var(--success)"><i class="ti ti-circle-check"></i> Bateu! O saldo do app é igual ao do banco.</span>';btn.disabled=false;}
+  else{out.innerHTML='<span style="color:var(--danger)"><i class="ti ti-alert-triangle"></i> Diferença de '+fmt(diff)+' ('+(diff>0?'o banco tem mais: falta lançar entrada ou sobra saída':'o banco tem menos: falta lançar saída ou sobra entrada')+')</span>';btn.disabled=true;}
+}
+
+async function cashMarkReconciled(){
+  var acc=document.getElementById('cashRecAccount').value,d=document.getElementById('cashRecDate').value;
+  if(!acc||!d)return;
+  var r=await sb.from('cash_movements').update({reconciled:true,reconciled_at:new Date().toISOString()}).eq('user_id',currentUser.id).eq('account_id',acc).lte('movement_date',d).eq('reconciled',false).select('id');
+  if(r.error){showToast('Erro ao conciliar','error');return;}
+  showToast((r.data||[]).length+' movimento(s) marcados como conciliados');
+  await cashLoadData();cashRenderPage();
+}
+
+async function cashToggleRec(id){
+  var m=cashMovements.filter(function(x){return x.id===id;})[0];if(!m)return;
+  var v=!m.reconciled;
+  var r=await sb.from('cash_movements').update({reconciled:v,reconciled_at:v?new Date().toISOString():null}).eq('id',id);
+  if(r.error){showToast('Erro ao atualizar','error');return;}
+  m.reconciled=v;m.reconciled_at=v?new Date().toISOString():null;
+  cashRenderPage();
+}
+
+async function cashDeleteMov(id){
+  var m=cashMovements.filter(function(x){return x.id===id;})[0];if(!m)return;
+  var group=m.group_id?cashMovements.filter(function(x){return x.group_id===m.group_id;}):[m];
+  var ids=group.map(function(x){return x.id;});
+  var codes=cashAllocCodesByMovement();
+  var affected=[];ids.forEach(function(i){(codes[i]||[]).forEach(function(c){affected.push(c);});});
+  var msg='Estornar '+(CASH_KIND_LABELS[m.kind]||m.kind)+' de '+fmt(m.amount)+' em '+cashFmtDate(m.movement_date)+'?';
+  if(group.length>1)msg+='\n\nAs '+group.length+' pontas lançadas juntas serão removidas.';
+  if(affected.length)msg+='\n\nOs pedidos '+affected.join(', ')+' voltam para "a receber/a pagar".';
+  if(group.some(function(x){return x.reconciled;}))msg+='\n\nATENÇÃO: este movimento já foi conciliado com o banco.';
+  if(!confirm(msg))return;
+  var r=await sb.from('cash_movements').delete().in('id',ids);
+  if(r.error){showToast('Erro ao estornar: '+(r.error.message||''),'error');return;}
+  showToast('Movimento estornado');
+  await cashAfterChange();
+}
+
+async function cashAfterChange(){
+  await cashLoadData();
+  if(document.getElementById('page-caixa').classList.contains('active'))cashRenderPage();
+  cashUpdatePendBadge();
+  // sales.paid e atualizado pelo banco; recarrega as listas
+  await loadSales();renderSales();renderPurchases();
+}
+
+// ---------- Movimento avulso ----------
+function cashOpenMov(kind){
+  if(!cashEnabled)return;
+  document.getElementById('cm-kind').value=kind;
+  var titles={aporte:'Aporte (dinheiro seu entrando na VCards)',retirada:'Retirada (dinheiro da VCards indo para você)',transferencia:'Transferência entre contas',ajuste:'Ajuste'};
+  document.getElementById('cashMovTitle').textContent=titles[kind]||'Movimento';
+  cashAccountOptions('cm-account',{noSocio:true});
+  cashAccountOptions('cm-to',{noSocio:true});
+  var to=document.getElementById('cm-to');if(to.options.length>1)to.selectedIndex=1;
+  document.getElementById('cm-to-wrap').style.display=kind==='transferencia'?'':'none';
+  document.getElementById('cm-account-label').textContent=kind==='transferencia'?'Da conta *':'Conta *';
+  document.getElementById('cm-amount-label').textContent=kind==='ajuste'?'Valor (R$) * — negativo para saída':'Valor (R$) *';
+  var hints={aporte:'Entra no Patrimônio líquido da VCards. No FLVFinancas, lance como transferência para investimento.',retirada:'Sai do Patrimônio líquido da VCards. No FLVFinancas, lance como receita em Investimentos e Negócios.',transferencia:'Não muda o resultado: só move dinheiro entre contas da VCards.',ajuste:'Use para tarifas, rendimentos ou diferenças pequenas achadas na conciliação.'};
+  document.getElementById('cm-hint').textContent=hints[kind]||'';
+  document.getElementById('cm-date').value=cashToday();
+  document.getElementById('cm-amount').value='';
+  document.getElementById('cm-desc').value='';
+  openModal('cashMovModal');
+}
+
+async function cashSaveMov(){
+  var kind=document.getElementById('cm-kind').value;
+  var acc=document.getElementById('cm-account').value;
+  var date=document.getElementById('cm-date').value;
+  var raw=parseFloat(document.getElementById('cm-amount').value);
+  var desc=document.getElementById('cm-desc').value.trim()||null;
+  if(!acc){showToast('Escolha a conta','error');return;}
+  if(!date){showToast('Informe a data','error');return;}
+  if(isNaN(raw)||raw===0){showToast('Informe o valor','error');return;}
+  var amt=cashRound(kind==='ajuste'?raw:Math.abs(raw));
+  var rows=[];
+  if(kind==='transferencia'){
+    var to=document.getElementById('cm-to').value;
+    if(!to||to===acc){showToast('Escolha duas contas diferentes','error');return;}
+    var g=cashNewGroupId();
+    rows.push({user_id:currentUser.id,account_id:acc,movement_date:date,kind:'transferencia',amount:-amt,description:desc||('Transferência para '+(cashAcc(to)||{}).name),group_id:g});
+    rows.push({user_id:currentUser.id,account_id:to,movement_date:date,kind:'transferencia',amount:amt,description:desc||('Transferência de '+(cashAcc(acc)||{}).name),group_id:g});
+  }else{
+    rows.push({user_id:currentUser.id,account_id:acc,movement_date:date,kind:kind,amount:kind==='retirada'?-amt:amt,description:desc||CASH_KIND_LABELS[kind]});
+  }
+  var btn=document.getElementById('cm-save');btn.disabled=true;
+  var r=await sb.from('cash_movements').insert(rows);
+  btn.disabled=false;
+  if(r.error){showToast('Erro ao salvar: '+(r.error.message||''),'error');return;}
+  showToast('Movimento lançado');
+  closeModal('cashMovModal');
+  await cashAfterChange();
+}
+
+// ---------- Nova conta ----------
+function cashOpenAccountModal(){document.getElementById('ca-name').value='';document.getElementById('ca-kind').value='banco';openModal('cashAccountModal');}
+async function cashSaveAccount(){
+  var name=document.getElementById('ca-name').value.trim();
+  if(!name){showToast('Informe o nome','error');return;}
+  var r=await sb.from('cash_accounts').insert({user_id:currentUser.id,name:name,kind:document.getElementById('ca-kind').value,sort_order:cashAccounts.length+1});
+  if(r.error){showToast(r.error.code==='23505'?'Já existe uma conta com esse nome':'Erro ao criar conta','error');return;}
+  showToast('Conta criada');closeModal('cashAccountModal');
+  await cashLoadData();cashRenderPage();
+}
+
+// ---------- Receber venda / pagar compra / pagar despesa ou frete ----------
+function cashPartyKey(o){
+  if(o.target_kind==='pedido_venda')return o.customer_id?('c:'+o.customer_id):('n:'+(o.counterpart||'-'));
+  return o.supplier_id?('s:'+o.supplier_id):('n:'+(o.counterpart||'-'));
+}
+
+function cashOpenPay(opts){
+  if(!cashEnabled)return;
+  opts=opts||{};
+  var mode=opts.mode||'receber';
+  cpState={mode:mode,preselect:(opts.orderNos||[]).map(Number)};
+  document.getElementById('cp-mode').value=mode;
+  document.getElementById('cp-expense-id').value=opts.expenseId||'';
+  document.getElementById('cp-shipment-id').value=opts.shipmentId||'';
+  var titles={receber:'Registrar recebimento',pagar:'Registrar pagamento de compra',despesa:'Registrar pagamento de despesa',frete:'Registrar frete pago'};
+  document.getElementById('cashPayTitle').textContent=titles[mode];
+  var intro='';
+  if(opts.justSaved)intro=mode==='receber'?'Venda registrada. O dinheiro já entrou? Se ainda não, clique em "Ainda não" — o pedido fica em "a receber".':mode==='pagar'?'Compra registrada. Já pagou? Se ainda não, clique em "Ainda não" — o pedido fica em "a pagar".':'Já pagou? Se ainda não, clique em "Ainda não" — fica nas pendências do Caixa.';
+  document.getElementById('cp-intro').textContent=intro;
+  document.getElementById('cp-cancel').textContent=opts.justSaved?'Ainda não':'Cancelar';
+  var isOrders=mode==='receber'||mode==='pagar';
+  document.getElementById('cp-party-wrap').style.display=isOrders?'':'none';
+  document.getElementById('cp-orders-wrap').style.display=isOrders?'':'none';
+  document.getElementById('cp-single-wrap').style.display=isOrders?'none':'';
+  cashAccountOptions('cp-account');
+  var acc=document.getElementById('cp-account');
+  var firstBank=cashAccounts.filter(function(a){return a.active&&a.kind==='banco';})[0];
+  if(firstBank)acc.value=firstBank.id;
+  document.getElementById('cp-date').value=opts.date&&opts.date>cashToday()?cashToday():(opts.date&&!isOrders?opts.date:cashToday());
+  document.getElementById('cp-desc').value=opts.desc||'';
+  if(isOrders){
+    var tk=mode==='receber'?'pedido_venda':'pedido_compra';
+    document.getElementById('cp-party-label').textContent=mode==='receber'?'Cliente':'Fornecedor';
+    document.getElementById('cp-col-party').textContent=mode==='receber'?'Cliente':'Fornecedor';
+    var list=cashOpenOrders.filter(function(o){return o.target_kind===tk;});
+    var parties={},order=[];
+    list.forEach(function(o){var k=cashPartyKey(o);if(!parties[k]){parties[k]={key:k,name:o.counterpart||'(sem nome)',n:0,total:0};order.push(k);}parties[k].n++;parties[k].total+=parseFloat(o.open_amount||0);});
+    order.sort(function(a,b){return parties[a].name.localeCompare(parties[b].name);});
+    var sel=document.getElementById('cp-party');
+    sel.innerHTML='<option value="">Todos ('+list.length+' pedidos)</option>'+order.map(function(k){var p=parties[k];return '<option value="'+escShip(k)+'">'+escShip(p.name)+' — '+p.n+' pedido(s), '+fmt(p.total)+'</option>';}).join('');
+    var pre=list.filter(function(o){return cpState.preselect.indexOf(o.order_no)!==-1;})[0];
+    sel.value=pre?cashPartyKey(pre):'';
+    cashPayRenderOrders();
+  }else{
+    document.getElementById('cp-single-amount').value=opts.amount!=null?cashRound(opts.amount):'';
+    cashPayUpdateTotal();
+  }
+  openModal('cashPayModal');
+}
+
+function cashPayRenderOrders(){
+  var mode=cpState.mode;
+  var tk=mode==='receber'?'pedido_venda':'pedido_compra';
+  var kind=mode==='receber'?'sale':'purchase';
+  var party=document.getElementById('cp-party').value;
+  var list=cashOpenOrders.filter(function(o){return o.target_kind===tk&&(!party||cashPartyKey(o)===party);});
+  var tb=document.getElementById('cp-orders');
+  if(!list.length){tb.innerHTML='<tr><td colspan="6"><div class="empty-state" style="padding:12px">Nenhum pedido em aberto</div></td></tr>';cashPayUpdateTotal();return;}
+  tb.innerHTML=list.map(function(o){
+    var checked=cpState.preselect.indexOf(o.order_no)!==-1;
+    return '<tr data-order="'+o.order_no+'" data-open="'+o.open_amount+'" data-cust="'+(o.customer_id||'')+'" data-supp="'+(o.supplier_id||'')+'" data-name="'+escShip(o.counterpart||'')+'">'
+      +'<td><input type="checkbox" class="cp-chk" '+(checked?'checked':'')+' onchange="cashPayUpdateTotal()" style="width:16px;height:16px;accent-color:var(--amber)"></td>'
+      +'<td><span class="order-badge">'+orderCode(kind,o.order_no)+'</span></td><td>'+cashFmtDate(o.order_date)+'</td><td>'+escShip(o.counterpart||'-')+'</td>'
+      +'<td style="text-align:right">'+fmt(o.open_amount)+'</td>'
+      +'<td><input type="number" class="cp-amt" step="0.01" value="'+cashRound(o.open_amount)+'" oninput="this.closest(\'tr\').querySelector(\'.cp-chk\').checked=true;cashPayUpdateTotal()" style="width:110px;text-align:right"></td></tr>';
+  }).join('');
+  cashPayUpdateTotal();
+}
+
+function cashPaySelectedOrders(){
+  var out=[];
+  document.querySelectorAll('#cp-orders tr[data-order]').forEach(function(tr){
+    if(!tr.querySelector('.cp-chk').checked)return;
+    out.push({order_no:parseInt(tr.getAttribute('data-order'),10),open:parseFloat(tr.getAttribute('data-open')),amount:cashRound(tr.querySelector('.cp-amt').value),customer_id:tr.getAttribute('data-cust')||null,supplier_id:tr.getAttribute('data-supp')||null,name:tr.getAttribute('data-name')});
+  });
+  return out;
+}
+
+function cashPayUpdateTotal(){
+  if(!cpState)return;
+  var mode=cpState.mode,total;
+  if(mode==='receber'||mode==='pagar'){total=cashPaySelectedOrders().reduce(function(a,o){return a+(o.amount>0?o.amount:0);},0);}
+  else total=cashRound(document.getElementById('cp-single-amount').value);
+  document.getElementById('cp-total').textContent=(mode==='receber'?'Total recebido: ':'Total pago: ')+fmt(total);
+  var acc=cashAcc(document.getElementById('cp-account').value);
+  var h=document.getElementById('cp-socio-hint');
+  if(acc&&acc.kind==='pago_pelo_socio'){
+    h.style.display='';
+    h.textContent=mode==='receber'?'O dinheiro ficou com você: o app lança o recebimento e uma retirada do mesmo valor nesta conta (saldo dela continua zero).':'Você pagou do seu bolso: o app lança o pagamento e um aporte do mesmo valor nesta conta (saldo dela continua zero).';
+  }else h.style.display='none';
+}
+
+async function cashSavePay(){
+  var mode=cpState.mode;
+  var accId=document.getElementById('cp-account').value;
+  var acc=cashAcc(accId);
+  var date=document.getElementById('cp-date').value;
+  var desc=document.getElementById('cp-desc').value.trim();
+  if(!acc){showToast('Escolha a conta','error');return;}
+  if(!date){showToast('Informe a data','error');return;}
+  var kindMap={receber:'venda_recebida',pagar:'compra_paga',despesa:'despesa_paga',frete:'frete_pago'};
+  var orders=[],total=0,customerId=null,supplierId=null,partyName='';
+  if(mode==='receber'||mode==='pagar'){
+    orders=cashPaySelectedOrders();
+    if(!orders.length){showToast('Marque ao menos um pedido','error');return;}
+    for(var i=0;i<orders.length;i++){
+      if(!(orders[i].amount>0)){showToast('Valor inválido no pedido '+orders[i].order_no,'error');return;}
+      if(orders[i].amount>orders[i].open+0.005){showToast('O valor do pedido '+orders[i].order_no+' passa do que está em aberto ('+fmt(orders[i].open)+')','error');return;}
+      total+=orders[i].amount;
+    }
+    var custs=orders.map(function(o){return o.customer_id;}).filter(Boolean),supps=orders.map(function(o){return o.supplier_id;}).filter(Boolean);
+    if(custs.length===orders.length&&custs.every(function(c){return c===custs[0];}))customerId=custs[0];
+    if(supps.length===orders.length&&supps.every(function(c){return c===supps[0];}))supplierId=supps[0];
+    var names=orders.map(function(o){return o.name;}).filter(function(n,ix,arr){return n&&arr.indexOf(n)===ix;});
+    partyName=names.length===1?names[0]:(names.length+' clientes');
+    if(!desc){
+      var k=mode==='receber'?'sale':'purchase';
+      desc=(mode==='receber'?'Recebimento ':'Pagamento ')+orders.map(function(o){return orderCode(k,o.order_no);}).join(', ')+(partyName?' — '+partyName:'');
+    }
+  }else{
+    total=cashRound(document.getElementById('cp-single-amount').value);
+    if(!(total>0)){showToast('Informe o valor','error');return;}
+    if(!desc)desc=CASH_KIND_LABELS[kindMap[mode]];
+  }
+  total=cashRound(total);
+  desc=desc.slice(0,300);
+  var socio=acc.kind==='pago_pelo_socio';
+  var groupId=socio?cashNewGroupId():null;
+  var mov={user_id:currentUser.id,account_id:accId,movement_date:date,kind:kindMap[mode],amount:mode==='receber'?total:-total,description:desc,
+    customer_id:customerId,supplier_id:supplierId,expense_id:document.getElementById('cp-expense-id').value||null,shipment_id:document.getElementById('cp-shipment-id').value||null,group_id:groupId};
+  var btn=document.getElementById('cp-save');btn.disabled=true;btn.textContent='Salvando...';
+  var done=function(){btn.disabled=false;btn.textContent='Registrar';};
+  var r=await sb.from('cash_movements').insert(mov).select().single();
+  if(r.error){done();showToast('Erro ao registrar: '+(r.error.message||''),'error');return;}
+  var movId=r.data.id;
+  if(orders.length){
+    var tk=mode==='receber'?'pedido_venda':'pedido_compra';
+    var ra=await sb.from('cash_allocations').insert(orders.map(function(o){return {user_id:currentUser.id,movement_id:movId,target_kind:tk,order_no:o.order_no,amount:o.amount};}));
+    if(ra.error){await sb.from('cash_movements').delete().eq('id',movId);done();showToast('Erro ao vincular pedidos (nada foi lançado): '+(ra.error.message||''),'error');return;}
+  }
+  if(socio){
+    var counter={user_id:currentUser.id,account_id:accId,movement_date:date,kind:mode==='receber'?'retirada':'aporte',amount:-mov.amount,description:(mode==='receber'?'Retirada (recebido por você): ':'Aporte (pago por você): ')+desc,group_id:groupId};
+    var rc=await sb.from('cash_movements').insert(counter);
+    if(rc.error){await sb.from('cash_movements').delete().eq('id',movId);done();showToast('Erro ao lançar a contrapartida (nada foi lançado): '+(rc.error.message||''),'error');return;}
+  }
+  done();
+  showToast((mode==='receber'?'Recebimento':'Pagamento')+' de '+fmt(total)+' lançado no Caixa');
+  closeModal('cashPayModal');
+  await cashAfterChange();
 }
 </script>
 </body>
