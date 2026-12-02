@@ -452,6 +452,7 @@ tr:hover td{background:var(--bg2)}
           <button class="btn-secondary" style="width:auto" onclick="cashOpenMov('retirada')"><i class="ti ti-arrow-up-circle"></i> Retirada</button>
           <button class="btn-secondary" style="width:auto" onclick="cashOpenMov('transferencia')"><i class="ti ti-arrows-exchange"></i> Transferência</button>
           <button class="btn-secondary" style="width:auto" onclick="cashOpenMov('ajuste')"><i class="ti ti-adjustments"></i> Ajuste</button>
+          <button class="btn-secondary" style="width:auto" onclick="cashOpenTrade()"><i class="ti ti-arrows-left-right"></i> Volta de troca</button>
           <button class="btn-secondary" style="width:auto" onclick="cashOpenAccountModal()"><i class="ti ti-building-bank"></i> Nova conta</button>
           <button class="btn-primary" style="width:auto" onclick="cashOpenPay({mode:'receber'})"><i class="ti ti-cash"></i> Receber venda</button>
           <button class="btn-primary" style="width:auto" onclick="cashOpenPay({mode:'pagar'})"><i class="ti ti-credit-card"></i> Pagar compra</button>
@@ -1784,6 +1785,27 @@ tr:hover td{background:var(--bg2)}
     <div class="modal-actions">
       <button class="btn-secondary" onclick="closeModal('cashPayModal')" id="cp-cancel">Cancelar</button>
       <button class="btn-primary" style="width:auto" id="cp-save" onclick="cashSavePay()">Registrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CAIXA: VOLTA DE TROCA -->
+<div class="modal-bg" id="cashTradeModal">
+  <div class="modal" style="max-width:560px">
+    <h3>Volta de troca</h3>
+    <div style="font-size:13px;color:var(--text2);margin:-4px 0 10px">Dinheiro que entrou ou saiu numa troca. A carta recebida entra pelo custo da carta entregue; a volta recebida reduz esse custo e a volta paga aumenta.</div>
+    <div class="modal-grid">
+      <div class="form-field full"><label>Compra da troca (carta recebida) *</label><select id="ct-order" onchange="cashTradePreview()"></select></div>
+      <div class="form-field"><label>Volta *</label><select id="ct-dir" onchange="cashTradePreview()"><option value="recebi">Recebi dinheiro</option><option value="paguei">Paguei dinheiro</option></select></div>
+      <div class="form-field"><label>Valor (R$) *</label><input type="number" id="ct-amount" step="0.01" min="0" oninput="cashTradePreview()"></div>
+      <div class="form-field"><label>Conta *</label><select id="ct-account"></select></div>
+      <div class="form-field"><label>Data *</label><input type="date" id="ct-date"></div>
+      <div class="form-field full"><label>Descrição</label><input type="text" id="ct-desc" maxlength="300"></div>
+      <div class="form-field full" id="ct-preview" style="font-size:13px;background:var(--bg2);border-radius:var(--radius);padding:10px 12px;line-height:1.6"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal('cashTradeModal')">Cancelar</button>
+      <button class="btn-primary" style="width:auto" id="ct-save" onclick="cashSaveTrade()">Lançar</button>
     </div>
   </div>
 </div>
@@ -8979,7 +9001,7 @@ async function grSaveAsReal(){
 // ============================================================
 var cashEnabled=false,cashSettings=null,cashAccounts=[],cashMovements=[],cashAllocations=[],cashOpenOrders=[],cashOpenMap={};
 var cashTab='extrato',cpState=null;
-var CASH_KIND_LABELS={aporte:'Aporte',retirada:'Retirada',venda_recebida:'Venda recebida',compra_paga:'Compra paga',frete_pago:'Frete pago',despesa_paga:'Despesa paga',transferencia:'Transferência',ajuste:'Ajuste'};
+var CASH_KIND_LABELS={aporte:'Aporte',retirada:'Retirada',venda_recebida:'Venda recebida',compra_paga:'Compra paga',frete_pago:'Frete pago',despesa_paga:'Despesa paga',transferencia:'Transferência',ajuste:'Ajuste',volta_troca:'Volta de troca'};
 var CASH_ACC_KIND_LABELS={banco:'Banco',especie:'Espécie',pago_pelo_socio:'Pago pelo sócio'};
 
 function cashToday(){return shipToday();}
@@ -9160,7 +9182,7 @@ function cashAllocCodesByMovement(){
   var map={};
   cashAllocations.forEach(function(a){
     var k=a.target_kind==='pedido_venda'||a.target_kind==='frete_cobrado'?'sale':'purchase';
-    (map[a.movement_id]=map[a.movement_id]||[]).push(orderCode(k,a.order_no)+(a.target_kind==='frete_cobrado'?' (frete)':''));
+    (map[a.movement_id]=map[a.movement_id]||[]).push(orderCode(k,a.order_no)+(a.target_kind==='frete_cobrado'?' (frete)':a.target_kind==='volta_troca'?' (troca)':''));
   });
   return map;
 }
@@ -9305,16 +9327,22 @@ async function cashDeleteMov(id){
   var group=m.group_id?cashMovements.filter(function(x){return x.group_id===m.group_id;}):[m];
   var ids=group.map(function(x){return x.id;});
   var codes=cashAllocCodesByMovement();
-  var affected=[];ids.forEach(function(i){(codes[i]||[]).forEach(function(c){affected.push(c);});});
+  var affected=[];ids.forEach(function(i){(codes[i]||[]).forEach(function(c){if(c.indexOf('(troca)')===-1)affected.push(c);});});
   var msg='Estornar '+(CASH_KIND_LABELS[m.kind]||m.kind)+' de '+fmt(m.amount)+' em '+cashFmtDate(m.movement_date)+'?';
   if(group.length>1)msg+='\n\nAs '+group.length+' pontas lançadas juntas serão removidas.';
   if(affected.length)msg+='\n\nOs pedidos '+affected.join(', ')+' voltam para "a receber/a pagar".';
+  if(group.some(function(x){return x.kind==='volta_troca';}))msg+='\n\nO custo da carta recebida na troca volta ao valor anterior.';
   if(group.some(function(x){return x.reconciled;}))msg+='\n\nATENÇÃO: este movimento já foi conciliado com o banco.';
   if(!confirm(msg))return;
+  if(group.some(function(x){return x.kind==='volta_troca';})){
+    var rv=await cashRevertTradeAdjust(group);
+    if(!rv.ok){alert('Não foi possível estornar: '+rv.msg);return;}
+  }
   var r=await sb.from('cash_movements').delete().in('id',ids);
   if(r.error){showToast('Erro ao estornar: '+(r.error.message||''),'error');return;}
   showToast('Movimento estornado');
   await cashAfterChange();
+  if(group.some(function(x){return x.kind==='volta_troca';}))loadAll();
 }
 
 async function cashAfterChange(){
@@ -9605,7 +9633,13 @@ function dre2Compute(year){
     r.freightCharged=shOut.reduce(function(a,s){return a+parseFloat(s.shipping_charged||0);},0);
     r.netRevenue=r.revenue+r.freightCharged;
     r.cogs=sl.reduce(function(a,s){return a+parseFloat(s.cost_price||0)*(s.quantity||1);},0);
-    r.gross=r.netRevenue-r.cogs;
+    // Volta de troca recebida acima do custo da carta recebida = ganho
+    r.tradeGain=cashMovements.reduce(function(a,mv){
+      if(mv.kind!=='volta_troca'||!(parseFloat(mv.amount)>0)||!inM(mv.movement_date))return a;
+      var used=cashAllocations.filter(function(al){return al.movement_id===mv.id;}).reduce(function(b,al){return b+parseFloat(al.amount||0);},0);
+      return a+Math.max(parseFloat(mv.amount)-used,0);
+    },0);
+    r.gross=r.netRevenue-r.cogs+r.tradeGain;
     r.varFreight=shOut.reduce(function(a,s){return a+parseFloat(s.shipping_cost||0);},0)+exBy['Frete de envio'];
     r.varCommission=sl.reduce(function(a,s){return a+parseFloat(s.commission||0);},0)+exBy['Comissões e taxas'];
     r.varTotal=r.varFreight+r.varCommission;
@@ -9636,6 +9670,7 @@ function renderDRE2(){
     {label:'(+) Frete cobrado do cliente',v:get('freightCharged'),indent:1},
     {label:'= Receita líquida',v:get('netRevenue'),total:true},
     {label:'(−) Custo das cartas vendidas',v:get('cogs'),neg:true},
+    {label:'(+) Ganho em trocas (volta acima do custo)',v:get('tradeGain'),indent:1,hideZero:true},
     {label:'= Lucro bruto',v:get('gross'),total:true},
     {label:'Margem bruta',p:pct(get('gross'),get('netRevenue')),muted:true},
     {label:'(−) Despesas variáveis de venda',v:get('varTotal'),neg:true,group:true},
@@ -9657,7 +9692,7 @@ function renderDRE2(){
   // Linhas de despesa operacional zeradas no ano inteiro ficam escondidas
   rows=rows.filter(function(r){return !r.hideZero||months.some(function(m){return Math.abs(r.v(m))>0.004;});});
 
-  var tot={};['revenue','freightCharged','netRevenue','cogs','gross','varTotal','varFreight','varCommission','contribution','opexTotal','net','items','orders','trades'].forEach(function(k){tot[k]=months.reduce(function(a,m){return a+m[k];},0);});
+  var tot={};['revenue','freightCharged','netRevenue','cogs','tradeGain','gross','varTotal','varFreight','varCommission','contribution','opexTotal','net','items','orders','trades'].forEach(function(k){tot[k]=months.reduce(function(a,m){return a+m[k];},0);});
   tot.opex={};opexNames.forEach(function(n){tot.opex[n]=months.reduce(function(a,m){return a+m.opex[n];},0);});
   tot.ticket=tot.orders?tot.revenue/tot.orders:0;
 
@@ -9717,6 +9752,7 @@ function bal2StockAt(end){
   return out;
 }
 
+function finLocalDate(ts){if(!ts)return '';var d=new Date(ts);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10);}
 function bal2Compute(year,month){
   var end=finMonthEnd(Number(year),month);
   var movDate={};cashMovements.forEach(function(m){movDate[m.id]=m.movement_date;});
@@ -9739,8 +9775,14 @@ function bal2Compute(year,month){
   var st=bal2StockAt(end);
   r.stockKnown=!!st;r.snapDate=st?st.snapDate:null;
   r.stock=st?st.stock:0;r.transit=st?st.transit:0;r.collections=st?st.collections:0;
-  r.assets=r.cash+r.receivable+r.stock+r.transit;
-  r.liabilities=r.payable;
+  // Vendas lancadas ate a foto do estoque com data depois do fim do mes: a carta ja saiu do estoque, mas a venda ainda nao existe
+  var cutoff=r.snapDate||end;
+  r.reserved=sales.reduce(function(a,s){return s.created_at&&s.sale_date>end&&finLocalDate(s.created_at)<=cutoff?a+parseFloat(s.cost_price||0)*(s.quantity||1):a;},0);
+  // Dinheiro recebido ate o fim do mes por pedidos com data depois do fim do mes
+  var futureOrders={};(bal2Orders||[]).forEach(function(o){if(o.target_kind==='pedido_venda'&&o.order_date>end)futureOrders[o.order_no]=1;});
+  r.advances=cashAllocations.reduce(function(a,al){var d=movDate[al.movement_id];return al.target_kind==='pedido_venda'&&futureOrders[al.order_no]&&d&&d<=end?a+parseFloat(al.amount||0):a;},0);
+  r.assets=r.cash+r.receivable+r.stock+r.transit+r.reserved;
+  r.liabilities=r.payable+r.advances;
   r.equityBook=r.assets-r.liabilities;
   var ys=year+'-01-01';
   r.contrib=cashMovements.reduce(function(a,m){return m.kind==='aporte'&&m.movement_date>=ys&&m.movement_date<=end?a+parseFloat(m.amount||0):a;},0);
@@ -9784,9 +9826,11 @@ async function renderBalanco(){
     {label:'Vendas a receber',k:'receivable',indent:1},
     {label:'Estoque a custo',k:'stock',indent:1,stock:true},
     {label:'Compras em trânsito (A Caminho)',k:'transit',indent:1,stock:true},
+    {label:'Estoque reservado (vendas com data futura)',k:'reserved',indent:1},
     {label:'= Total do ativo',k:'assets',total:true,needsStock:true},
     {sep:'Passivo'},
     {label:'Compras a pagar',k:'payable',indent:1},
+    {label:'Adiantamentos de clientes',k:'advances',indent:1},
     {label:'= Total do passivo',k:'liabilities',total:true},
     {sep:'Patrimônio líquido'},
     {label:'PL no início do ano',k:'openingPL',indent:1,title:openingNote},
@@ -9824,6 +9868,142 @@ async function renderBalanco(){
     +'<b>Enquanto não há caixa (2026), a diferença mostra o dinheiro que entrou e saiu pelo seu bolso sem lançamento</b>, mais trocas e cartas que mudaram de status sem venda. '
     +'A partir de 2027, a diferença deve ser zero; se não for, falta algum lançamento.</div>';
   el.innerHTML=h;
+}
+
+// ---------- Volta de troca ----------
+// Dinheiro que entra ou sai numa troca. Segue a regra das trocas: a carta recebida entra pelo
+// custo da carta entregue; a volta recebida reduz esse custo (o que passar dele vira ganho no DRE)
+// e a volta paga aumenta.
+function cashTradeOrders(){
+  var g={};
+  purchases.forEach(function(p){
+    if(!p.is_trade||p.order_no==null)return;
+    var o=g[p.order_no]=g[p.order_no]||{order_no:p.order_no,date:p.purchase_date,supplier:p.supplier||'',supplier_id:p.supplier_id||null,rows:[],total:0};
+    o.rows.push(p);o.total+=parseFloat(p.total_amount||0);
+    if(p.purchase_date<o.date)o.date=p.purchase_date;
+  });
+  return Object.keys(g).map(function(k){return g[k];}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.order_no-a.order_no;});
+}
+
+function cashOpenTrade(orderNo){
+  if(!cashEnabled)return;
+  var list=cashTradeOrders();
+  var sel=document.getElementById('ct-order');
+  sel.innerHTML='<option value="">Escolha a compra marcada como troca...</option>'+list.slice(0,200).map(function(o){
+    var d=o.rows.map(function(r){return r.description;}).join(', ');
+    if(d.length>60)d=d.slice(0,57)+'...';
+    return '<option value="'+o.order_no+'">'+orderCode('purchase',o.order_no)+' · '+cashFmtDate(o.date)+' · '+escShip(o.supplier)+' · '+escShip(d)+' · custo '+fmt(o.total)+'</option>';
+  }).join('');
+  sel.value=orderNo?String(orderNo):'';
+  document.getElementById('ct-dir').value='recebi';
+  document.getElementById('ct-amount').value='';
+  document.getElementById('ct-desc').value='';
+  document.getElementById('ct-date').value=cashToday();
+  cashAccountOptions('ct-account');
+  var firstBank=cashAccounts.filter(function(a){return a.active&&a.kind==='banco';})[0];
+  if(firstBank)document.getElementById('ct-account').value=firstBank.id;
+  cashTradePreview();
+  openModal('cashTradeModal');
+}
+
+function cashTradePreview(){
+  var n=parseInt(document.getElementById('ct-order').value,10);
+  var o=cashTradeOrders().filter(function(x){return x.order_no===n;})[0];
+  var x=cashRound(document.getElementById('ct-amount').value);
+  var dir=document.getElementById('ct-dir').value;
+  var out=document.getElementById('ct-preview');
+  if(!o){out.innerHTML='<div>Escolha o pedido de compra da troca (a carta que você recebeu).</div>';return;}
+  var items=o.rows.map(function(r){return escShip(r.description)+' ('+r.quantity+'x)';}).join(', ');
+  var h='Carta(s) recebida(s): '+items+'<br>Custo atual: <b>'+fmt(o.total)+'</b>';
+  if(x>0){
+    if(dir==='recebi'){
+      var red=Math.min(x,o.total),exc=cashRound(x-red);
+      h+=' → <b>'+fmt(o.total-red)+'</b>'+(exc>0?'<br>Os '+fmt(exc)+' que passam do custo entram no DRE como <b>ganho em trocas</b>.':'');
+    }else h+=' → <b>'+fmt(o.total+x)+'</b>';
+  }
+  out.innerHTML='<div>'+h+'</div>';
+}
+
+// Ajusta o custo das linhas de uma compra de troca (e do estoque ligado). delta < 0 reduz, > 0 aumenta.
+async function cashTradeAdjustCost(orderNo,delta){
+  var rows=purchases.filter(function(p){return p.order_no===orderNo&&p.is_trade;});
+  if(!rows.length)return {ok:false,msg:'Compra de troca não encontrada'};
+  var ids=rows.map(function(r){return r.id;});
+  var invs=inventory.filter(function(i){return ids.indexOf(i.purchase_id)!==-1;});
+  var moved=invs.filter(function(i){return (i.quantity_available||0)<(i.quantity_total||0);});
+  if(moved.length)return {ok:false,msg:'A carta recebida nesta troca ('+moved[0].name+') já saiu do estoque, então o custo dela não pode mais ser ajustado. Lance a volta antes de vender a carta.'};
+  if(Math.abs(delta)<0.005)return {ok:true};
+  var total=rows.reduce(function(a,r){return a+parseFloat(r.total_amount||0);},0);
+  var qty=rows.reduce(function(a,r){return a+(r.quantity||1);},0);
+  var acc=0,newVals=[];
+  rows.forEach(function(r,i){
+    var w=total>0?parseFloat(r.total_amount||0)/total:(r.quantity||1)/qty;
+    var part=i===rows.length-1?cashRound(delta-acc):cashRound(delta*w);acc+=part;
+    newVals.push(Math.max(cashRound(parseFloat(r.total_amount||0)+part),0));
+  });
+  for(var i=0;i<rows.length;i++){
+    var r=rows[i];
+    var u=await sb.from('purchases').update({total_amount:newVals[i]}).eq('id',r.id);
+    if(u.error)return {ok:false,msg:'Erro ao ajustar a compra: '+(u.error.message||'')};
+    var unit=cashRound((newVals[i]+parseFloat(r.shipping_cost||0))/(r.quantity||1));
+    var ui=await sb.from('inventory').update({cost_price:unit}).eq('purchase_id',r.id);
+    if(ui.error)return {ok:false,msg:'Erro ao ajustar o estoque: '+(ui.error.message||'')};
+  }
+  return {ok:true};
+}
+
+async function cashSaveTrade(){
+  var n=parseInt(document.getElementById('ct-order').value,10);
+  var o=cashTradeOrders().filter(function(x){return x.order_no===n;})[0];
+  if(!o){showToast('Escolha o pedido da troca','error');return;}
+  var x=cashRound(document.getElementById('ct-amount').value);
+  if(!(x>0)){showToast('Informe o valor da volta','error');return;}
+  var dir=document.getElementById('ct-dir').value;
+  var accId=document.getElementById('ct-account').value,acc=cashAcc(accId);
+  var date=document.getElementById('ct-date').value;
+  if(!acc){showToast('Escolha a conta','error');return;}
+  if(!date){showToast('Informe a data','error');return;}
+  var adj=dir==='recebi'?-Math.min(x,o.total):x;
+  var desc=(document.getElementById('ct-desc').value.trim()||('Volta de troca '+(dir==='recebi'?'recebida':'paga')+' — '+orderCode('purchase',n)+(o.supplier?' ('+o.supplier+')':''))).slice(0,300);
+  var btn=document.getElementById('ct-save');btn.disabled=true;
+  var done=function(){btn.disabled=false;};
+  // Confere antes de gravar se a carta ainda esta no estoque
+  var chk=await cashTradeAdjustCost(n,0);
+  if(!chk.ok){done();alert(chk.msg);return;}
+  var socio=acc.kind==='pago_pelo_socio',groupId=socio?cashNewGroupId():null;
+  var mov={user_id:currentUser.id,account_id:accId,movement_date:date,kind:'volta_troca',amount:dir==='recebi'?x:-x,description:desc,supplier_id:o.supplier_id,group_id:groupId};
+  var r=await sb.from('cash_movements').insert(mov).select().single();
+  if(r.error){done();showToast('Erro ao lançar: '+(r.error.message||''),'error');return;}
+  var movId=r.data.id;
+  if(Math.abs(adj)>=0.005){
+    var ra=await sb.from('cash_allocations').insert({user_id:currentUser.id,movement_id:movId,target_kind:'volta_troca',order_no:n,amount:cashRound(Math.abs(adj))});
+    if(ra.error){await sb.from('cash_movements').delete().eq('id',movId);done();showToast('Erro ao vincular a troca (nada foi lançado)','error');return;}
+  }
+  if(socio){
+    var rc=await sb.from('cash_movements').insert({user_id:currentUser.id,account_id:accId,movement_date:date,kind:dir==='recebi'?'retirada':'aporte',amount:dir==='recebi'?-x:x,description:(dir==='recebi'?'Retirada (recebido por você): ':'Aporte (pago por você): ')+desc,group_id:groupId});
+    if(rc.error){await sb.from('cash_movements').delete().eq('id',movId);done();showToast('Erro ao lançar a contrapartida (nada foi lançado)','error');return;}
+  }
+  var res=await cashTradeAdjustCost(n,adj);
+  done();
+  if(!res.ok){showToast('Volta lançada, mas o custo não foi ajustado: '+res.msg,'error');}
+  else showToast('Volta de troca lançada; custo de '+orderCode('purchase',n)+' ajustado');
+  closeModal('cashTradeModal');
+  await cashAfterChange();
+  loadAll();
+}
+
+// Estorno de volta de troca: desfaz o ajuste de custo antes de apagar o movimento
+async function cashRevertTradeAdjust(movs){
+  for(var i=0;i<movs.length;i++){
+    var m=movs[i];if(m.kind!=='volta_troca')continue;
+    var al=cashAllocations.filter(function(a){return a.movement_id===m.id&&a.target_kind==='volta_troca';});
+    for(var j=0;j<al.length;j++){
+      var back=parseFloat(m.amount)>0?parseFloat(al[j].amount):-parseFloat(al[j].amount);
+      var res=await cashTradeAdjustCost(al[j].order_no,back);
+      if(!res.ok)return res;
+    }
+  }
+  return {ok:true};
 }
 </script>
 </body>
