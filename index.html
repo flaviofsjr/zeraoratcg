@@ -107,10 +107,6 @@ tr:hover td{background:var(--bg2)}
 .toast{position:fixed;bottom:1.5rem;right:1.5rem;background:var(--bg);border:1px solid var(--border2);border-radius:var(--radius);padding:11px 18px;font-size:13px;z-index:300;transform:translateY(20px);opacity:0;transition:all .25s;max-width:300px;box-shadow:0 4px 16px rgba(0,0,0,0.1)}
 .toast.show{transform:translateY(0);opacity:1}
 .toast.success{border-left:3px solid #27500A}.toast.error{border-left:3px solid var(--danger);color:var(--danger)}
-.calc-box{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:1.5rem;display:flex;flex-direction:column;gap:14px;max-width:480px}
-.calc-result{background:var(--amber-bg);border-radius:var(--radius);padding:14px;margin-top:6px}
-.calc-result p{font-size:13px;color:var(--amber-dark);margin-bottom:6px}
-.calc-result .price-sugg{font-size:26px;font-weight:700;color:#3A2000}
 .binder-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px}
 .card-item{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:11px;display:flex;flex-direction:column;gap:7px}
 .card-item-img{width:100%;aspect-ratio:2.5/3.5;background:var(--bg2);border-radius:6px;display:flex;align-items:center;justify-content:center;overflow:hidden}
@@ -207,7 +203,6 @@ tr:hover td{background:var(--bg2)}
     <div class="nav-tab" onclick="showPage('dre',this)"><i class="ti ti-chart-bar"></i> DRE</div>
     <div class="nav-tab" id="navCaixa" style="display:none" onclick="showPage('caixa',this)"><i class="ti ti-building-bank"></i> Caixa</div>
     <div class="nav-tab" onclick="showPage('binder',this)"><i class="ti ti-layout-grid"></i> Binder</div>
-    <div class="nav-tab" onclick="showPage('precificador',this)"><i class="ti ti-calculator"></i> Preco</div>
     <div class="nav-tab" onclick="showPage('cadastros',this)"><i class="ti ti-database"></i> Cadastros</div>
     <div class="nav-tab" onclick="showPage('despesas',this)"><i class="ti ti-receipt"></i> Despesas</div>
     <div class="nav-tab" onclick="showPage('desejos',this)"><i class="ti ti-star"></i> Desejos<span id="wishlistBadge" class="nav-badge" style="display:none">0</span></div>
@@ -386,25 +381,6 @@ tr:hover td{background:var(--bg2)}
       </div>
     </div>      <p style="font-size:12px;color:var(--text2);margin-bottom:14px">Itens com preco de venda definido e quantidade disponivel maior que zero</p>
       <div class="binder-grid" id="binderGrid"></div>
-    </div>
-
-    <!-- PRECIFICADOR -->
-    <div class="page" id="page-precificador">
-      <div class="section-header"><h3>Calculadora de preco</h3></div>
-      <div class="calc-box">
-        <div class="modal-grid">
-          <div class="form-field"><label>Custo de compra (R$)</label><input type="number" id="calcCost" placeholder="0.00" oninput="calcPrice()" step="0.01"></div>
-          <div class="form-field"><label>Taxa da plataforma (%)</label><input type="number" id="calcFee" value="15" oninput="calcPrice()" step="0.1"></div>
-          <div class="form-field"><label>Margem desejada (%)</label><input type="number" id="calcMargin" value="30" oninput="calcPrice()" step="1"></div>
-          <div class="form-field"><label>Custo de envio (R$)</label><input type="number" id="calcShipping" value="0" oninput="calcPrice()" step="0.01"></div>
-        </div>
-        <div class="calc-result" id="calcResult" style="display:none">
-          <p>Preco minimo sugerido</p>
-          <div class="price-sugg" id="calcResultPrice">R$ 0,00</div>
-          <p style="margin-top:10px;font-size:13px;color:var(--amber-dark)">Lucro estimado: <strong id="calcResultProfit">R$ 0,00</strong></p>
-          <p style="margin-top:4px;font-size:13px;color:var(--amber-dark)">Taxa da plataforma: <strong id="calcResultFee">R$ 0,00</strong></p>
-        </div>
-      </div>
     </div>
 
     <!-- DESPESAS -->
@@ -6347,18 +6323,6 @@ function exportCSV(rows,filename){
   showToast('CSV exportado!');
 }
 
-function calcPrice(){
-  var cost=parseFloat(document.getElementById('calcCost').value)||0;
-  var fee=parseFloat(document.getElementById('calcFee').value)||0;
-  var margin=parseFloat(document.getElementById('calcMargin').value)||0;
-  var shipping=parseFloat(document.getElementById('calcShipping').value)||0;
-  if(!cost){document.getElementById('calcResult').style.display='none';return;}
-  var minPrice=(cost+shipping)/(1-(fee+margin)/100);
-  document.getElementById('calcResult').style.display='block';
-  document.getElementById('calcResultPrice').textContent=fmt(minPrice);
-  document.getElementById('calcResultProfit').textContent=fmt(minPrice*(margin/100));
-  document.getElementById('calcResultFee').textContent=fmt(minPrice*(fee/100));
-}
 
 
 var userProfile=null;
