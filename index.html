@@ -9118,7 +9118,7 @@ function cashBlockDelete(kind,ref){
   var msg=null;
   if(kind==='sale'||kind==='purchase'){
     var tk=kind==='sale'?'pedido_venda':'pedido_compra';
-    if(cashAllocations.some(function(a){return a.target_kind===tk&&a.order_no===ref;}))
+    if(cashAllocations.some(function(a){return (a.target_kind===tk||(kind==='purchase'&&a.target_kind==='volta_troca'))&&a.order_no===ref;}))
       msg='O pedido '+orderCode(kind,ref)+' tem '+(kind==='sale'?'recebimento':'pagamento')+' lançado no Caixa.\n\nEstorne esse movimento na aba Caixa antes de excluir ou cancelar itens do pedido.';
   }else if(kind==='expense'){
     if(cashMovements.some(function(m){return m.expense_id===ref;}))msg='Esta despesa tem pagamento lançado no Caixa.\n\nEstorne o pagamento na aba Caixa antes de excluir a despesa.';
@@ -9854,7 +9854,7 @@ async function renderBalanco(){
     cols.forEach(function(c){
       var v=c[r.k];
       var txt;
-      if((r.stock||r.needsStock)&&!c.stockKnown)txt='<span style="color:var(--text3)" title="Sem foto do estoque neste mês">n/d</span>';
+      if((r.stock||r.needsStock)&&!c.stockKnown)txt='<span style="color:var(--text3)" title="Sem foto do estoque neste mês">-</span>';
       else if(r.check){var ok=Math.abs(v)<0.5;txt='<span style="font-weight:700;color:'+(ok?'var(--success)':'var(--danger)')+'">'+(ok?'✓ bate':finFmt(v))+'</span>';}
       else txt=v?finFmt(r.neg?-v:v):'<span style="color:var(--text3)">-</span>';
       h+='<td style="'+cell+(r.total?';font-weight:700':'')+(r.muted?';color:var(--text3)':'')+'"'+(r.stock&&c.snapDate?' title="Foto do estoque de '+cashFmtDate(c.snapDate)+'"':'')+'>'+txt+'</td>';
