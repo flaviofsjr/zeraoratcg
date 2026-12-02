@@ -202,6 +202,7 @@ tr:hover td{background:var(--bg2)}
     <div class="nav-tab" onclick="showPage('envios',this)"><i class="ti ti-truck"></i> Envios<span id="shipmentsBadge" class="nav-badge" style="display:none" title="Clientes a avisar">0</span></div>
     <div class="nav-tab" onclick="showPage('dre',this)"><i class="ti ti-chart-bar"></i> DRE</div>
     <div class="nav-tab" id="navCaixa" style="display:none" onclick="showPage('caixa',this)"><i class="ti ti-building-bank"></i> Caixa</div>
+    <div class="nav-tab" id="navBalanco" style="display:none" onclick="showPage('balanco',this)"><i class="ti ti-scale"></i> Balanço</div>
     <div class="nav-tab" onclick="showPage('binder',this)"><i class="ti ti-layout-grid"></i> Binder</div>
     <div class="nav-tab" onclick="showPage('cadastros',this)"><i class="ti ti-database"></i> Cadastros</div>
     <div class="nav-tab" onclick="showPage('despesas',this)"><i class="ti ti-receipt"></i> Despesas</div>
@@ -418,11 +419,6 @@ tr:hover td{background:var(--bg2)}
         <select id="filterExpCat" onchange="renderExpenses()"
           style="padding:8px 12px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text);font-size:13px">
           <option value="">Todas categorias</option>
-          <option>Acessorios</option>
-          <option>Bulk</option>
-          <option>Frete</option>
-          <option>Taxas</option>
-          <option>Outros</option>
         </select>
         <input type="month" id="filterExpMonth" onchange="renderExpenses()"
           style="padding:8px 12px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text);font-size:13px">
@@ -510,6 +506,12 @@ tr:hover td{background:var(--bg2)}
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- BALANCO PATRIMONIAL (VCARDS) -->
+    <div class="page" id="page-balanco">
+      <div class="section-header"><h3>Balanço patrimonial</h3></div>
+      <div id="balancoContent"></div>
     </div>
 
     <!-- ENVIOS (RASTREIO) -->
@@ -1264,6 +1266,7 @@ tr:hover td{background:var(--bg2)}
       </div>
       <div class="form-field"><label>Preco de venda (R$)</label><input type="number" id="es-price" step="0.01"></div>
       <div class="form-field"><label>Custo unitario (R$)</label><input type="number" id="es-cost" step="0.01"></div>
+      <div class="form-field"><label>Comissão/taxa do canal (R$)</label><input type="number" id="es-commission" min="0" step="0.01" placeholder="0,00"></div>
       <div class="form-field"><label>Data</label><input type="date" id="es-date"></div>
       <div class="form-field"><label>Nº do pedido</label><input type="number" id="es-order" min="1" step="1" placeholder="ex: 12" title="Mude para mover este item para outro pedido"></div>
       <div class="form-field full"><label>Observacoes</label><textarea id="es-notes" rows="2"></textarea></div>
@@ -1699,7 +1702,8 @@ tr:hover td{background:var(--bg2)}
       </div>
       <div class="form-field"><label>Código de rastreio</label><input type="text" id="shp-code" placeholder="Ex: AB123456789BR" style="text-transform:uppercase"></div>
       <div class="form-field"><label>Status</label><select id="shp-status"></select></div>
-      <div class="form-field"><label>Frete (R$)</label><input type="number" id="shp-cost" min="0" step="0.01" placeholder="Opcional"></div>
+      <div class="form-field"><label>Frete pago (R$)</label><input type="number" id="shp-cost" min="0" step="0.01" placeholder="Opcional"></div>
+      <div class="form-field"><label>Frete cobrado do cliente (R$)</label><input type="number" id="shp-charged" min="0" step="0.01" placeholder="0,00"></div>
       <div class="form-field"><label>Data de postagem</label><input type="date" id="shp-shipped" title="Com código de rastreio, preenche sozinho com a data real da transportadora"></div>
       <div class="form-field"><label>Previsão de chegada</label><input type="date" id="shp-expected"></div>
       <div class="form-field"><label>Origem (cidade/UF)</label><input type="text" id="shp-origin" placeholder="Preenche sozinho pelo rastreio"></div>
@@ -1810,11 +1814,6 @@ tr:hover td{background:var(--bg2)}
       <div class="form-field"><label>Categoria *</label>
         <select id="exp-cat">
           <option value="">Selecionar...</option>
-          <option>Acessorios</option>
-          <option>Bulk</option>
-          <option>Frete</option>
-          <option>Taxas</option>
-          <option>Outros</option>
         </select>
       </div>
       <div class="form-field"><label>Valor (R$) *</label>
@@ -2170,6 +2169,7 @@ function showPage(p,el){
     if(p==='envios'){loadShipments().then(maybeAutoRefreshTracking);}
     if(p==='pedidos'){loadOrderRequests();}
     if(p==='caixa'){cashLoadData().then(cashRenderPage);}
+    if(p==='balanco'){renderBalanco();}
     if(p==='cadastros'){loadSuppliers();loadCustomers();loadProducts();setTimeout(runMigration,1000);}
     if(p==='colecao'){currentCollectionId=null;document.getElementById('colecaoDetailView').style.display='none';document.getElementById('colecaoListView').style.display='block';loadPersonalCollections().then(renderCollectionsList);}
   }catch(err){console.error('showPage error:',err);}
@@ -2613,6 +2613,7 @@ function openShipmentModal(id){
   document.getElementById('shp-status').innerHTML=SHIP_STATUSES.map(function(x){return '<option>'+x+'</option>';}).join('');
   document.getElementById('shp-status').value=s?s.status:'Postado';
   document.getElementById('shp-cost').value=s&&s.shipping_cost!=null?s.shipping_cost:'';
+  document.getElementById('shp-charged').value=s&&parseFloat(s.shipping_charged)>0?s.shipping_charged:'';
   document.getElementById('shp-shipped').value=s?(s.shipped_date||''):'';
   document.getElementById('shp-expected').value=s&&s.expected_date||'';
   document.getElementById('shp-origin').value=s&&s.origin||'';
@@ -2718,6 +2719,7 @@ async function saveShipment(){
     tracking_code:document.getElementById('shp-code').value.trim().toUpperCase().replace(/\s+/g,'')||null,
     status:status,
     shipping_cost:costRaw===''?null:parseFloat(costRaw),
+    shipping_charged:parseFloat(document.getElementById('shp-charged').value)||0,
     shipped_date:document.getElementById('shp-shipped').value||null,
     expected_date:document.getElementById('shp-expected').value||null,
     notes:document.getElementById('shp-notes').value.trim()||null,
@@ -3013,10 +3015,14 @@ function renderExpenses(){
   }
 
   var catColors = {
-    'Acessorios':'#EBF5FF','Bulk':'#F3E8FF','Frete':'#FFF3E0','Taxas':'#FFEBEE','Outros':'#F1EFE8'
+    'Acessorios':'#EBF5FF','Bulk':'#F3E8FF','Frete':'#FFF3E0','Taxas':'#FFEBEE','Outros':'#F1EFE8',
+    'Frete de envio':'#FFF3E0','Comissões e taxas':'#FFEBEE','Material de Envio':'#F3E8FF','Material de Proteção e Exposição':'#EBF5FF',
+    'Material de Escritório e Equipamentos':'#E6F1FB','Eventos e Inscrições':'#EAF3DE','Deslocamento':'#FAEEDA','Sistemas e Assinaturas':'#EEEDFE'
   };
   var catText = {
-    'Acessorios':'#1a56db','Bulk':'#6B21A8','Frete':'#E65100','Taxas':'#B71C1C','Outros':'#5F5E5A'
+    'Acessorios':'#1a56db','Bulk':'#6B21A8','Frete':'#E65100','Taxas':'#B71C1C','Outros':'#5F5E5A',
+    'Frete de envio':'#E65100','Comissões e taxas':'#B71C1C','Material de Envio':'#6B21A8','Material de Proteção e Exposição':'#1a56db',
+    'Material de Escritório e Equipamentos':'#0C447C','Eventos e Inscrições':'#27500A','Deslocamento':'#633806','Sistemas e Assinaturas':'#3C3489'
   };
 
   tb.innerHTML = filtered.map(function(e){
@@ -5822,6 +5828,7 @@ function setDrePeriod(period,el){
 }
 
 function renderDRE(){
+  if(cashEnabled&&typeof renderDRE2==='function'){renderDRE2();return;}
   var now = new Date();
   var yr = now.getFullYear();
 
@@ -6609,6 +6616,7 @@ function editSale(id){
   (function(el,b){el.value=b;if(b&&el.value!==b){var o=document.createElement('option');o.value=b;o.textContent=b+' (nao cadastrado)';el.appendChild(o);el.value=b;}})(document.getElementById('es-buyer'),s.buyer||'');
   document.getElementById('es-price').value=s.sale_price||'';
   document.getElementById('es-cost').value=s.cost_price||'';
+  document.getElementById('es-commission').value=parseFloat(s.commission)>0?s.commission:'';
   document.getElementById('es-date').value=s.sale_date||'';
   document.getElementById('es-notes').value=s.notes||'';
   document.getElementById('es-is-trade').checked=!!s.is_trade;
@@ -6626,6 +6634,7 @@ function saveEditSale(){
     quantity:parseInt(document.getElementById('es-qty').value)||1,
     sale_price:price,
     cost_price:parseFloat(document.getElementById('es-cost').value)||0,
+    commission:parseFloat(document.getElementById('es-commission').value)||0,
     platform:document.getElementById('es-platform').value||null,
     buyer:document.getElementById('es-buyer').value||null,
     customer_id:(findCustomerByName(document.getElementById('es-buyer').value)||{}).id||null,
@@ -8990,6 +8999,8 @@ async function cashInit(){
   cashSettings=cashEnabled?r.data:null;
   var nav=document.getElementById('navCaixa');
   if(nav)nav.style.display=cashEnabled?'':'none';
+  var navB=document.getElementById('navBalanco');
+  if(navB)navB.style.display=cashEnabled?'':'none';
   if(!cashEnabled)return;
   await cashLoadData();
 }
@@ -9131,11 +9142,11 @@ function cashRenderPage(){
     var pend=cashMovements.filter(function(m){return m.account_id===a.id&&!m.reconciled;}).length;
     return '<div class="metric" style="cursor:pointer" onclick="document.getElementById(\'cashFilterAccount\').value=\''+a.id+'\';cashShowTab(\'extrato\')">'
       +'<div class="metric-label"><i class="ti '+(a.kind==='banco'?'ti-building-bank':a.kind==='especie'?'ti-cash':'ti-user')+'"></i> '+escShip(a.name)+'</div>'
-      +'<div class="metric-value '+(bal<0?'red':'')+'">'+fmt(bal)+'</div>'
+      +'<div class="metric-value '+(bal<0?'red':'')+'">'+finFmt(bal)+'</div>'
       +'<div style="font-size:11px;color:var(--text3);margin-top:4px">'+CASH_ACC_KIND_LABELS[a.kind]+(a.kind!=='pago_pelo_socio'&&pend?' · '+pend+' não conciliado(s)':'')+'</div></div>';
   });
   var total=cashAccounts.filter(function(a){return a.kind!=='pago_pelo_socio';}).reduce(function(s,a){return s+cashAccountBalance(a.id);},0);
-  cards.unshift('<div class="metric"><div class="metric-label"><i class="ti ti-wallet"></i> Caixa total</div><div class="metric-value '+(total<0?'red':'green')+'">'+fmt(total)+'</div><div style="font-size:11px;color:var(--text3);margin-top:4px">'+cashMovements.length+' movimento(s)</div></div>');
+  cards.unshift('<div class="metric"><div class="metric-label"><i class="ti ti-wallet"></i> Caixa total</div><div class="metric-value '+(total<0?'red':'green')+'">'+finFmt(total)+'</div><div style="font-size:11px;color:var(--text3);margin-top:4px">'+cashMovements.length+' movimento(s)</div></div>');
   document.getElementById('cashAccountCards').innerHTML=cards.join('');
   // Filtros
   cashAccountOptions('cashFilterAccount',{all:true});
@@ -9193,8 +9204,8 @@ function cashRenderExtrato(){
       +'<td>'+(CASH_KIND_LABELS[m.kind]||m.kind)+(m.group_id?' <i class="ti ti-link" style="color:var(--text3)" title="Lançado junto com outra ponta"></i>':'')+'</td>'
       +'<td>'+escShip(m.description||'')+'</td>'
       +'<td>'+cs+'</td>'
-      +'<td style="text-align:right;font-weight:600;color:'+(v>=0?'var(--success)':'var(--danger)')+'">'+fmt(v)+'</td>'
-      +'<td style="text-align:right;color:var(--text2)">'+(fAcc?fmt(running[m.id]):'')+'</td>'
+      +'<td style="text-align:right;font-weight:600;color:'+(v>=0?'var(--success)':'var(--danger)')+'">'+finFmt(v)+'</td>'
+      +'<td style="text-align:right;color:var(--text2)">'+(fAcc?finFmt(running[m.id]):'')+'</td>'
       +'<td style="text-align:center"><button onclick="cashToggleRec(\''+m.id+'\')" style="font-size:16px;background:none;border:none;cursor:pointer" title="'+(m.reconciled?'Conciliado em '+cashFmtDate(m.reconciled_at):'Marcar como conciliado')+'">'+(m.reconciled?'✅':'⬜')+'</button></td>'
       +'<td><button class="btn-danger" onclick="cashDeleteMov(\''+m.id+'\')" title="Estornar movimento"><i class="ti ti-trash"></i></button></td>'
       +'</tr>';
@@ -9263,12 +9274,12 @@ function cashCalcRecon(){
   var d=document.getElementById('cashRecDate').value;
   var bankRaw=document.getElementById('cashRecBank').value;
   var appBal=acc&&d?cashAccountBalance(acc,d):0;
-  document.getElementById('cashRecApp').value=fmt(appBal);
+  document.getElementById('cashRecApp').value=finFmt(appBal);
   var out=document.getElementById('cashRecResult'),btn=document.getElementById('cashRecMarkBtn');
   if(bankRaw===''||!acc||!d){out.textContent='';btn.disabled=true;return;}
   var diff=cashRound(parseFloat(bankRaw)-appBal);
   if(Math.abs(diff)<0.005){out.innerHTML='<span style="color:var(--success)"><i class="ti ti-circle-check"></i> Bateu! O saldo do app é igual ao do banco.</span>';btn.disabled=false;}
-  else{out.innerHTML='<span style="color:var(--danger)"><i class="ti ti-alert-triangle"></i> Diferença de '+fmt(diff)+' ('+(diff>0?'o banco tem mais: falta lançar entrada ou sobra saída':'o banco tem menos: falta lançar saída ou sobra entrada')+')</span>';btn.disabled=true;}
+  else{out.innerHTML='<span style="color:var(--danger)"><i class="ti ti-alert-triangle"></i> Diferença de '+finFmt(diff)+' ('+(diff>0?'o banco tem mais: falta lançar entrada ou sobra saída':'o banco tem menos: falta lançar saída ou sobra entrada')+')</span>';btn.disabled=true;}
 }
 
 async function cashMarkReconciled(){
@@ -9523,6 +9534,296 @@ async function cashSavePay(){
   showToast((mode==='receber'?'Recebimento':'Pagamento')+' de '+fmt(total)+' lançado no Caixa');
   closeModal('cashPayModal');
   await cashAfterChange();
+}
+
+// ============================================================
+// DRE GERENCIAL + BALANCO PATRIMONIAL (VCARDS)
+// So para quem tem o Caixa habilitado (cash_settings). Os outros logins seguem no DRE antigo.
+// ============================================================
+var EXPENSE_CATEGORIES=[
+  {name:'Frete de envio',group:'variavel'},
+  {name:'Comissões e taxas',group:'variavel'},
+  {name:'Material de Envio',group:'operacional'},
+  {name:'Material de Proteção e Exposição',group:'operacional'},
+  {name:'Material de Escritório e Equipamentos',group:'operacional'},
+  {name:'Eventos e Inscrições',group:'operacional'},
+  {name:'Deslocamento',group:'operacional'},
+  {name:'Sistemas e Assinaturas',group:'operacional'},
+  {name:'Outros',group:'operacional'}
+];
+// Categorias antigas (antes de dez/2026) caem no grupo equivalente
+var EXPENSE_LEGACY_MAP={'Acessorios':'Material de Proteção e Exposição','Bulk':'Material de Envio','Frete':'Frete de envio','Taxas':'Comissões e taxas'};
+function expenseCategoryOf(e){
+  var c=e&&e.category||'Outros';
+  if(EXPENSE_LEGACY_MAP[c])c=EXPENSE_LEGACY_MAP[c];
+  return EXPENSE_CATEGORIES.some(function(x){return x.name===c;})?c:'Outros';
+}
+function expenseCategoryOptionsHtml(withAll){
+  var v=EXPENSE_CATEGORIES.filter(function(c){return c.group==='variavel';}),o=EXPENSE_CATEGORIES.filter(function(c){return c.group==='operacional';});
+  var opt=function(c){return '<option>'+c.name+'</option>';};
+  return (withAll?'<option value="">Todas categorias</option>':'<option value="">Selecionar...</option>')
+    +'<optgroup label="Despesas variáveis de venda">'+v.map(opt).join('')+'</optgroup>'
+    +'<optgroup label="Despesas operacionais">'+o.map(opt).join('')+'</optgroup>';
+}
+function initExpenseCategorySelects(){
+  var f=document.getElementById('exp-cat');if(f){var kf=f.value;f.innerHTML=expenseCategoryOptionsHtml(false);f.value=kf;}
+  var g=document.getElementById('filterExpCat');if(g){var kg=g.value;g.innerHTML=expenseCategoryOptionsHtml(true);g.value=kg;}
+}
+initExpenseCategorySelects();
+
+function finFmt(v){v=parseFloat(v)||0;return v<0?'-'+fmt(-v):fmt(v);}
+var MONTHS_PT=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+var dre2Year=null,bal2Year=null;
+function finShipDate(s){return s.shipped_date||String(s.created_at||'').slice(0,10);}
+function finMonthEnd(y,m){var d=new Date(Date.UTC(y,m,0));return d.toISOString().slice(0,10);}
+function finYears(){
+  var ys={};var add=function(d){if(d)ys[String(d).slice(0,4)]=1;};
+  sales.forEach(function(s){add(s.sale_date);});purchases.forEach(function(p){add(p.purchase_date);});
+  expenses.forEach(function(e){add(e.expense_date);});cashMovements.forEach(function(m){add(m.movement_date);});
+  ys[String(new Date().getFullYear())]=1;
+  return Object.keys(ys).sort();
+}
+function finYearSelect(id,cur,onchange){
+  return '<select id="'+id+'" onchange="'+onchange+'" style="padding:6px 10px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text);font-size:13px">'
+    +finYears().map(function(y){return '<option'+(String(y)===String(cur)?' selected':'')+'>'+y+'</option>';}).join('')+'</select>';
+}
+
+// ---------- DRE ----------
+function dre2Compute(year){
+  var months=[];
+  for(var m=1;m<=12;m++){
+    var ym=year+'-'+String(m).padStart(2,'0');
+    var inM=function(d){return d&&String(d).indexOf(ym)===0;};
+    var sl=sales.filter(function(s){return inM(s.sale_date)&&!s.is_trade;});
+    var trades=sales.filter(function(s){return inM(s.sale_date)&&s.is_trade;}).length;
+    var shOut=(typeof shipments!=='undefined'?shipments:[]).filter(function(s){return s.direction==='saida'&&inM(finShipDate(s));});
+    var ex=expenses.filter(function(e){return inM(e.expense_date);});
+    var exBy={};EXPENSE_CATEGORIES.forEach(function(c){exBy[c.name]=0;});
+    ex.forEach(function(e){exBy[expenseCategoryOf(e)]+=parseFloat(e.amount||0);});
+    var r={ym:ym,label:MONTHS_PT[m-1]};
+    r.revenue=sl.reduce(function(a,s){return a+parseFloat(s.sale_price||0)*(s.quantity||1);},0);
+    r.freightCharged=shOut.reduce(function(a,s){return a+parseFloat(s.shipping_charged||0);},0);
+    r.netRevenue=r.revenue+r.freightCharged;
+    r.cogs=sl.reduce(function(a,s){return a+parseFloat(s.cost_price||0)*(s.quantity||1);},0);
+    r.gross=r.netRevenue-r.cogs;
+    r.varFreight=shOut.reduce(function(a,s){return a+parseFloat(s.shipping_cost||0);},0)+exBy['Frete de envio'];
+    r.varCommission=sl.reduce(function(a,s){return a+parseFloat(s.commission||0);},0)+exBy['Comissões e taxas'];
+    r.varTotal=r.varFreight+r.varCommission;
+    r.contribution=r.gross-r.varTotal;
+    r.opex={};r.opexTotal=0;
+    EXPENSE_CATEGORIES.filter(function(c){return c.group==='operacional';}).forEach(function(c){r.opex[c.name]=exBy[c.name];r.opexTotal+=exBy[c.name];});
+    r.net=r.contribution-r.opexTotal;
+    r.items=sl.reduce(function(a,s){return a+(s.quantity||1);},0);
+    var orders={};sl.forEach(function(s){if(s.order_no!=null)orders[s.order_no]=1;});
+    r.orders=Object.keys(orders).length;
+    r.ticket=r.orders?r.revenue/r.orders:0;
+    r.trades=trades;
+    r.hasData=r.revenue||r.cogs||r.varTotal||r.opexTotal||r.freightCharged;
+    months.push(r);
+  }
+  return months;
+}
+
+function renderDRE2(){
+  var el=document.getElementById('dreContent');if(!el)return;
+  if(!dre2Year)dre2Year=String(new Date().getFullYear());
+  var months=dre2Compute(dre2Year);
+  var opexNames=EXPENSE_CATEGORIES.filter(function(c){return c.group==='operacional';}).map(function(c){return c.name;});
+  var get=function(path){return function(m){return path.split('.').reduce(function(o,k){return o[k];},m);};};
+  var pct=function(num,den){return function(m){var d=den(m);return d?num(m)/d*100:null;};};
+  var rows=[
+    {label:'Receita bruta de vendas',v:get('revenue')},
+    {label:'(+) Frete cobrado do cliente',v:get('freightCharged'),indent:1},
+    {label:'= Receita líquida',v:get('netRevenue'),total:true},
+    {label:'(−) Custo das cartas vendidas',v:get('cogs'),neg:true},
+    {label:'= Lucro bruto',v:get('gross'),total:true},
+    {label:'Margem bruta',p:pct(get('gross'),get('netRevenue')),muted:true},
+    {label:'(−) Despesas variáveis de venda',v:get('varTotal'),neg:true,group:true},
+    {label:'Frete de envio',v:get('varFreight'),neg:true,indent:1},
+    {label:'Comissões e taxas',v:get('varCommission'),neg:true,indent:1},
+    {label:'= Margem de contribuição',v:get('contribution'),total:true},
+    {label:'Margem de contribuição %',p:pct(get('contribution'),get('netRevenue')),muted:true},
+    {label:'(−) Despesas operacionais',v:get('opexTotal'),neg:true,group:true}
+  ];
+  opexNames.forEach(function(n){rows.push({label:n,v:function(m){return m.opex[n];},neg:true,indent:1,hideZero:true});});
+  rows.push({label:'= Lucro líquido',v:get('net'),total:true,highlight:true});
+  rows.push({label:'Margem líquida',p:pct(get('net'),get('netRevenue')),muted:true});
+  rows.push({sep:'Indicadores'});
+  rows.push({label:'Pedidos de venda',n:get('orders')});
+  rows.push({label:'Itens vendidos',n:get('items')});
+  rows.push({label:'Ticket médio por pedido',v:get('ticket'),noTotalSum:true});
+  rows.push({label:'Trocas (fora do DRE)',n:get('trades'),muted:true});
+
+  // Linhas de despesa operacional zeradas no ano inteiro ficam escondidas
+  rows=rows.filter(function(r){return !r.hideZero||months.some(function(m){return Math.abs(r.v(m))>0.004;});});
+
+  var tot={};['revenue','freightCharged','netRevenue','cogs','gross','varTotal','varFreight','varCommission','contribution','opexTotal','net','items','orders','trades'].forEach(function(k){tot[k]=months.reduce(function(a,m){return a+m[k];},0);});
+  tot.opex={};opexNames.forEach(function(n){tot.opex[n]=months.reduce(function(a,m){return a+m.opex[n];},0);});
+  tot.ticket=tot.orders?tot.revenue/tot.orders:0;
+
+  var cell='text-align:right;padding:5px 4px;white-space:nowrap';
+  var h='<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">'
+    +'<span style="font-size:13px;color:var(--text2)">Ano</span>'+finYearSelect('dre2YearSel',dre2Year,'dre2Year=this.value;renderDRE2()')
+    +'<span style="font-size:12px;color:var(--text3)">Competência: vendas pela data da venda, frete pela data do envio, despesas pela data da despesa. Trocas ficam fora.</span></div>';
+  h+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th style="text-align:left;padding:5px 6px;background:var(--bg2);border-bottom:2px solid var(--border);min-width:230px">Linha</th>';
+  months.forEach(function(m){h+='<th style="'+cell+';background:var(--bg2);border-bottom:2px solid var(--border)">'+m.label+'</th>';});
+  h+='<th style="'+cell+';background:var(--amber);border-bottom:2px solid var(--amber-dark);color:#000;font-weight:800">Total '+dre2Year+'</th></tr></thead><tbody>';
+  rows.forEach(function(r){
+    if(r.sep){h+='<tr><td colspan="14" style="padding:12px 6px 4px;font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px">'+r.sep+'</td></tr>';return;}
+    var trs=r.highlight?'background:var(--bg2);border-top:2px solid var(--border);border-bottom:2px solid var(--border)':r.total?'border-top:1px solid var(--border)':'';
+    var lab='padding:5px 6px;'+(r.indent?'padding-left:22px;color:var(--text2);':'')+(r.total||r.group?'font-weight:700;':'font-weight:500;')+(r.muted?'color:var(--text3);font-style:italic;':'');
+    h+='<tr style="'+trs+'"><td style="'+lab+'">'+r.label+'</td>';
+    var fmtv=function(val,isTot){
+      if(r.p){return val==null?'<span style="color:var(--text3)">-</span>':val.toFixed(1)+'%';}
+      if(r.n)return String(Math.round(val));
+      if(!val&&!isTot)return '<span style="color:var(--text3)">-</span>';
+      return finFmt(r.neg?-val:val);
+    };
+    months.forEach(function(m){
+      var val=r.p?r.p(m):r.n?r.n(m):r.v(m);
+      var color=r.highlight?(val>=0?'color:var(--success)':'color:var(--danger)'):r.neg&&val?'color:var(--danger)':'';
+      h+='<td style="'+cell+';'+color+(r.total||r.group?';font-weight:700':'')+(m.hasData?'':';opacity:.35')+(r.muted?';color:var(--text3)':'')+'">'+fmtv(val,false)+'</td>';
+    });
+    var tv=r.p?r.p(tot):r.n?r.n(tot):r.v(tot);
+    var tcol=r.highlight?(tv>=0?'color:var(--success)':'color:var(--danger)'):r.neg&&tv?'color:var(--danger)':'';
+    h+='<td style="'+cell+';background:#fffbe6;font-weight:700;'+tcol+'">'+fmtv(tv,true)+'</td></tr>';
+  });
+  h+='</tbody></table></div>';
+  h+='<div style="font-size:11px;color:var(--text3);margin-top:8px;line-height:1.6">Frete de envio = frete pago nos Envios (saída) + despesas na categoria "Frete de envio". Lance cada frete num lugar só. '
+    +'Comissões e taxas = campo de comissão das vendas + despesas na categoria "Comissões e taxas". Perdas e ajustes de estoque entram quando existir a baixa de estoque (Fase 2).</div>';
+  el.innerHTML=h;
+}
+
+// ---------- BALANCO ----------
+var bal2Orders=null;
+async function bal2LoadOrders(){
+  var r=await fetchAllRows(function(){return sb.from('v_order_balances').select('target_kind,order_no,order_date,total,before_cash_start,open_amount').eq('user_id',currentUser.id).order('order_no');},'saldos de pedidos');
+  bal2Orders=r.data||[];
+}
+
+function bal2StockAt(end){
+  // Foto do estoque mais recente ate o fim do mes, desde que seja do proprio mes
+  var ym=end.slice(0,7),snap=null;
+  (typeof stockSnapshots!=='undefined'?stockSnapshots:[]).forEach(function(s){if(s.snapshot_date<=end&&String(s.snapshot_date).slice(0,7)===ym)snap=s;});
+  if(!snap)return null;
+  var out={stock:0,transit:0,collections:0,snapDate:snap.snapshot_date};
+  var bs=snap.by_status||{};
+  Object.keys(bs).forEach(function(k){
+    var c=parseFloat(bs[k].cost||0);
+    if(k==='Comodato')return;
+    if(typeof isCollectionStatus==='function'&&isCollectionStatus(k)){out.collections+=c;return;}
+    if(k==='A Caminho')out.transit+=c;else out.stock+=c;
+  });
+  return out;
+}
+
+function bal2Compute(year,month){
+  var end=finMonthEnd(Number(year),month);
+  var movDate={};cashMovements.forEach(function(m){movDate[m.id]=m.movement_date;});
+  var allocUpTo={},allocAll={};
+  cashAllocations.forEach(function(a){var k=a.target_kind+':'+a.order_no,v=parseFloat(a.amount||0);allocAll[k]=(allocAll[k]||0)+v;var d=movDate[a.movement_id];if(!d||d>end)return;allocUpTo[k]=(allocUpTo[k]||0)+v;});
+  var r={end:end};
+  r.cash=cashRound(cashMovements.reduce(function(a,m){return m.movement_date<=end?a+parseFloat(m.amount||0):a;},0));
+  r.receivable=0;r.payable=0;
+  (bal2Orders||[]).forEach(function(o){
+    if(!o.order_date||o.order_date>end)return;
+    var k=o.target_kind+':'+o.order_no;
+    if(o.target_kind==='pedido_venda'){
+      // Pedido anterior ao caixa: o que estava em aberto no inicio = em aberto hoje + o que ja foi recebido pelo caixa
+      var owed=o.before_cash_start?parseFloat(o.open_amount||0)+(allocAll[k]||0):parseFloat(o.total||0);
+      r.receivable+=Math.max(owed-(allocUpTo[k]||0),0);
+    }else if(!o.before_cash_start){
+      r.payable+=Math.max(parseFloat(o.total||0)-(allocUpTo[k]||0),0);
+    }
+  });
+  var st=bal2StockAt(end);
+  r.stockKnown=!!st;r.snapDate=st?st.snapDate:null;
+  r.stock=st?st.stock:0;r.transit=st?st.transit:0;r.collections=st?st.collections:0;
+  r.assets=r.cash+r.receivable+r.stock+r.transit;
+  r.liabilities=r.payable;
+  r.equityBook=r.assets-r.liabilities;
+  var ys=year+'-01-01';
+  r.contrib=cashMovements.reduce(function(a,m){return m.kind==='aporte'&&m.movement_date>=ys&&m.movement_date<=end?a+parseFloat(m.amount||0):a;},0);
+  r.withdraw=-cashMovements.reduce(function(a,m){return m.kind==='retirada'&&m.movement_date>=ys&&m.movement_date<=end?a+parseFloat(m.amount||0):a;},0);
+  return r;
+}
+
+async function renderBalanco(){
+  var el=document.getElementById('balancoContent');if(!el)return;
+  if(!cashEnabled){el.innerHTML='';return;}
+  el.innerHTML='<div class="empty-state"><i class="ti ti-loader-2"></i>Calculando...</div>';
+  if(!bal2Year)bal2Year=String(new Date().getFullYear());
+  await cashLoadData();
+  await bal2LoadOrders();
+  var y=Number(bal2Year),now=new Date(),cy=now.getFullYear(),cm=now.getMonth()+1;
+  var lastM=y<cy?12:y===cy?cm:0;
+  var dre=dre2Compute(String(y));
+  // PL no inicio do ano = Ativo - Passivo em 31/12 do ano anterior (se houver foto do estoque)
+  var prev=bal2Compute(String(y-1),12);
+  var openingPL=prev.stockKnown?prev.equityBook:0;
+  var openingNote=prev.stockKnown?'Ativo − Passivo em 31/12/'+(y-1):'sem foto do estoque em dez/'+(y-1)+': considerado zero';
+  var cols=[];var accNet=0;
+  for(var m=1;m<=lastM;m++){
+    var b=bal2Compute(String(y),m);
+    accNet+=dre[m-1].net;
+    b.netYTD=accNet;
+    b.openingPL=openingPL;
+    b.equityCalc=openingPL+b.contrib-b.withdraw+accNet;
+    b.diff=b.equityBook-b.equityCalc;
+    b.label=MONTHS_PT[m-1];
+    cols.push(b);
+  }
+  var cell='text-align:right;padding:5px 6px;white-space:nowrap';
+  var h='<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">'
+    +'<span style="font-size:13px;color:var(--text2)">Ano</span>'+finYearSelect('bal2YearSel',bal2Year,'bal2Year=this.value;renderBalanco()')
+    +'<span style="font-size:12px;color:var(--text3)">Posição no último dia de cada mês (o mês atual mostra hoje).</span></div>';
+  if(!cols.length){el.innerHTML=h+'<div class="empty-state"><i class="ti ti-calendar"></i>Nenhum mês fechado neste ano ainda</div>';return;}
+  var rows=[
+    {sep:'Ativo'},
+    {label:'Caixa e bancos',k:'cash',indent:1},
+    {label:'Vendas a receber',k:'receivable',indent:1},
+    {label:'Estoque a custo',k:'stock',indent:1,stock:true},
+    {label:'Compras em trânsito (A Caminho)',k:'transit',indent:1,stock:true},
+    {label:'= Total do ativo',k:'assets',total:true,needsStock:true},
+    {sep:'Passivo'},
+    {label:'Compras a pagar',k:'payable',indent:1},
+    {label:'= Total do passivo',k:'liabilities',total:true},
+    {sep:'Patrimônio líquido'},
+    {label:'PL no início do ano',k:'openingPL',indent:1,title:openingNote},
+    {label:'(+) Aportes no ano',k:'contrib',indent:1},
+    {label:'(−) Retiradas no ano',k:'withdraw',indent:1,neg:true},
+    {label:'(+) Lucro líquido acumulado no ano',k:'netYTD',indent:1},
+    {label:'= PL calculado',k:'equityCalc',total:true},
+    {sep:'Conferência'},
+    {label:'Ativo − Passivo',k:'equityBook',total:true,needsStock:true},
+    {label:'Diferença (Ativo − Passivo − PL)',k:'diff',check:true,needsStock:true},
+    {sep:'Fora do balanço'},
+    {label:'Coleções pessoais a custo',k:'collections',indent:1,muted:true,stock:true}
+  ];
+  h+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th style="text-align:left;padding:5px 6px;background:var(--bg2);border-bottom:2px solid var(--border);min-width:250px">Conta</th>';
+  cols.forEach(function(c){h+='<th style="'+cell+';background:var(--bg2);border-bottom:2px solid var(--border)">'+c.label+'</th>';});
+  h+='</tr></thead><tbody>';
+  rows.forEach(function(r){
+    if(r.sep){h+='<tr><td colspan="'+(cols.length+1)+'" style="padding:12px 6px 4px;font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px">'+r.sep+'</td></tr>';return;}
+    var lab='padding:5px 6px;'+(r.indent?'padding-left:22px;':'')+(r.total?'font-weight:700;':'')+(r.muted?'color:var(--text3);':'');
+    h+='<tr style="'+(r.total?'border-top:1px solid var(--border)':'')+(r.check?';background:var(--bg2)':'')+'"><td style="'+lab+'"'+(r.title?' title="'+escShip(r.title)+'"':'')+'>'+r.label+(r.title?' <i class="ti ti-info-circle" style="color:var(--text3)"></i>':'')+'</td>';
+    cols.forEach(function(c){
+      var v=c[r.k];
+      var txt;
+      if((r.stock||r.needsStock)&&!c.stockKnown)txt='<span style="color:var(--text3)" title="Sem foto do estoque neste mês">n/d</span>';
+      else if(r.check){var ok=Math.abs(v)<0.5;txt='<span style="font-weight:700;color:'+(ok?'var(--success)':'var(--danger)')+'">'+(ok?'✓ bate':finFmt(v))+'</span>';}
+      else txt=v?finFmt(r.neg?-v:v):'<span style="color:var(--text3)">-</span>';
+      h+='<td style="'+cell+(r.total?';font-weight:700':'')+(r.muted?';color:var(--text3)':'')+'"'+(r.stock&&c.snapDate?' title="Foto do estoque de '+cashFmtDate(c.snapDate)+'"':'')+'>'+txt+'</td>';
+    });
+    h+='</tr>';
+  });
+  h+='</tbody></table></div>';
+  h+='<div style="font-size:11px;color:var(--text3);margin-top:8px;line-height:1.6">'
+    +'Estoque e compras em trânsito vêm da foto diária do estoque (status À venda, Em estoque e Reservado = estoque; A Caminho = em trânsito; coleções e comodato ficam fora). '
+    +'Vendas a receber e compras a pagar vêm do Caixa; pedidos anteriores ao início do caixa contam como quitados, exceto vendas não pagas. '
+    +'<b>Enquanto não há caixa (2026), a diferença mostra o dinheiro que entrou e saiu pelo seu bolso sem lançamento</b>, mais trocas e cartas que mudaram de status sem venda. '
+    +'A partir de 2027, a diferença deve ser zero; se não for, falta algum lançamento.</div>';
+  el.innerHTML=h;
 }
 </script>
 </body>
