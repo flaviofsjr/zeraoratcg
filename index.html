@@ -9608,7 +9608,9 @@ function finYears(){
   var ys={};var add=function(d){if(d)ys[String(d).slice(0,4)]=1;};
   sales.forEach(function(s){add(s.sale_date);});purchases.forEach(function(p){add(p.purchase_date);});
   expenses.forEach(function(e){add(e.expense_date);});cashMovements.forEach(function(m){add(m.movement_date);});
-  ys[String(new Date().getFullYear())]=1;
+  var cy=new Date().getFullYear();
+  ys[String(cy)]=1;ys[String(cy+1)]=1; // o ano seguinte ja aparece para planejar/testar
+  if(typeof cashSettings!=='undefined'&&cashSettings&&cashSettings.cash_start_date)add(cashSettings.cash_start_date);
   return Object.keys(ys).sort();
 }
 function finYearSelect(id,cur,onchange){
