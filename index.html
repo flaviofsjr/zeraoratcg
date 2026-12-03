@@ -1268,6 +1268,7 @@ tr:hover td{background:var(--bg2)}
       <div class="form-field"><label>Preco de venda (R$)</label><input type="number" id="es-price" step="0.01"></div>
       <div class="form-field"><label>Custo unitario (R$)</label><input type="number" id="es-cost" step="0.01"></div>
       <div class="form-field"><label>Comissão/taxa do canal (R$)</label><input type="number" id="es-commission" min="0" step="0.01" placeholder="0,00"></div>
+      <div class="form-field"><label>Taxa de cartão cobrada do cliente (R$)</label><input type="number" id="es-card-fee" min="0" step="0.01" placeholder="0,00" title="Valor da taxa da maquininha repassado ao cliente (receita). A taxa paga à maquininha vai em Comissão/taxa do canal."></div>
       <div class="form-field"><label>Data</label><input type="date" id="es-date"></div>
       <div class="form-field"><label>Nº do pedido</label><input type="number" id="es-order" min="1" step="1" placeholder="ex: 12" title="Mude para mover este item para outro pedido"></div>
       <div class="form-field full"><label>Observacoes</label><textarea id="es-notes" rows="2"></textarea></div>
@@ -6639,6 +6640,7 @@ function editSale(id){
   document.getElementById('es-price').value=s.sale_price||'';
   document.getElementById('es-cost').value=s.cost_price||'';
   document.getElementById('es-commission').value=parseFloat(s.commission)>0?s.commission:'';
+  document.getElementById('es-card-fee').value=parseFloat(s.card_fee_charged)>0?s.card_fee_charged:'';
   document.getElementById('es-date').value=s.sale_date||'';
   document.getElementById('es-notes').value=s.notes||'';
   document.getElementById('es-is-trade').checked=!!s.is_trade;
@@ -6657,6 +6659,7 @@ function saveEditSale(){
     sale_price:price,
     cost_price:parseFloat(document.getElementById('es-cost').value)||0,
     commission:parseFloat(document.getElementById('es-commission').value)||0,
+    card_fee_charged:parseFloat(document.getElementById('es-card-fee').value)||0,
     platform:document.getElementById('es-platform').value||null,
     buyer:document.getElementById('es-buyer').value||null,
     customer_id:(findCustomerByName(document.getElementById('es-buyer').value)||{}).id||null,
@@ -9633,7 +9636,8 @@ function dre2Compute(year){
     var r={ym:ym,label:MONTHS_PT[m-1]};
     r.revenue=sl.reduce(function(a,s){return a+parseFloat(s.sale_price||0)*(s.quantity||1);},0);
     r.freightCharged=shOut.reduce(function(a,s){return a+parseFloat(s.shipping_charged||0);},0);
-    r.netRevenue=r.revenue+r.freightCharged;
+    r.cardFeeCharged=sl.reduce(function(a,s){return a+parseFloat(s.card_fee_charged||0);},0);
+    r.netRevenue=r.revenue+r.freightCharged+r.cardFeeCharged;
     r.cogs=sl.reduce(function(a,s){return a+parseFloat(s.cost_price||0)*(s.quantity||1);},0);
     // Volta de troca recebida acima do custo da carta recebida = ganho
     r.tradeGain=cashMovements.reduce(function(a,mv){
@@ -9654,7 +9658,7 @@ function dre2Compute(year){
     r.orders=Object.keys(orders).length;
     r.ticket=r.orders?r.revenue/r.orders:0;
     r.trades=trades;
-    r.hasData=r.revenue||r.cogs||r.varTotal||r.opexTotal||r.freightCharged;
+    r.hasData=r.revenue||r.cogs||r.varTotal||r.opexTotal||r.freightCharged||r.cardFeeCharged;
     months.push(r);
   }
   return months;
@@ -9670,6 +9674,7 @@ function renderDRE2(){
   var rows=[
     {label:'Receita bruta de vendas',v:get('revenue')},
     {label:'(+) Frete cobrado do cliente',v:get('freightCharged'),indent:1},
+    {label:'(+) Taxa de cartão cobrada do cliente',v:get('cardFeeCharged'),indent:1},
     {label:'= Receita líquida',v:get('netRevenue'),total:true},
     {label:'(−) Custo das cartas vendidas',v:get('cogs'),neg:true},
     {label:'(+) Ganho em trocas (volta acima do custo)',v:get('tradeGain'),indent:1,hideZero:true},
@@ -9694,7 +9699,7 @@ function renderDRE2(){
   // Linhas de despesa operacional zeradas no ano inteiro ficam escondidas
   rows=rows.filter(function(r){return !r.hideZero||months.some(function(m){return Math.abs(r.v(m))>0.004;});});
 
-  var tot={};['revenue','freightCharged','netRevenue','cogs','tradeGain','gross','varTotal','varFreight','varCommission','contribution','opexTotal','net','items','orders','trades'].forEach(function(k){tot[k]=months.reduce(function(a,m){return a+m[k];},0);});
+  var tot={};['revenue','freightCharged','cardFeeCharged','netRevenue','cogs','tradeGain','gross','varTotal','varFreight','varCommission','contribution','opexTotal','net','items','orders','trades'].forEach(function(k){tot[k]=months.reduce(function(a,m){return a+m[k];},0);});
   tot.opex={};opexNames.forEach(function(n){tot.opex[n]=months.reduce(function(a,m){return a+m.opex[n];},0);});
   tot.ticket=tot.orders?tot.revenue/tot.orders:0;
 
@@ -9727,7 +9732,7 @@ function renderDRE2(){
   });
   h+='</tbody></table></div>';
   h+='<div style="font-size:11px;color:var(--text3);margin-top:8px;line-height:1.6">Frete de envio = frete pago nos Envios (saída) + despesas na categoria "Frete de envio". Lance cada frete num lugar só. '
-    +'Comissões e taxas = campo de comissão das vendas + despesas na categoria "Comissões e taxas". Perdas e ajustes de estoque entram quando existir a baixa de estoque (Fase 2).</div>';
+    +'Comissões e taxas = campo de comissão das vendas + despesas na categoria "Comissões e taxas". Taxa de cartão cobrada do cliente = campo da venda (receita); a taxa paga à maquininha vai na comissão. Perdas e ajustes de estoque entram quando existir a baixa de estoque (Fase 2).</div>';
   el.innerHTML=h;
 }
 
