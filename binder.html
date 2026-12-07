@@ -23,6 +23,14 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
 .card{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px;display:flex;flex-direction:column;gap:0;transition:transform .2s,box-shadow .2s}
 .card:hover{transform:translateY(-2px);box-shadow:0 4px 16px rgba(0,0,0,0.1)}
+.card.kit{border:2px solid var(--amber);background:linear-gradient(180deg,#FFF8E6 0%,var(--bg) 40%)}
+.kit-tag{display:inline-flex;align-items:center;gap:4px;background:var(--amber);color:#2C1A00;font-size:10px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border-radius:20px;padding:2px 8px;margin-bottom:6px;align-self:flex-start}
+.kit-mosaic{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2px;width:100%;height:100%}
+.kit-mosaic img{width:100%;height:100%;object-fit:cover;border-radius:3px}
+.kit-old{font-size:12px;color:var(--text3);text-decoration:line-through;margin-left:6px;font-weight:500}
+.kit-list{font-size:11px;color:var(--text2);margin-top:6px}
+.kit-list summary{cursor:pointer;font-weight:600}
+.kit-list ul{margin:4px 0 0 16px;padding:0;max-height:160px;overflow:auto}
 .card-name{font-size:13px;font-weight:600;line-height:1.35;min-height:36px;display:flex;align-items:flex-start}
 .card-name a{color:inherit;text-decoration:none}
 .card-name a:hover{text-decoration:underline}
@@ -274,6 +282,11 @@ function init(){
 function loadItems(userId){
   sb.from('inventory').select('*').eq('user_id',userId).in('status',['A venda','Comodato']).gt('quantity_available',0).gt('sale_price',0).order('name').then(function(r){
     allItems=r.data||[];
+    loadKits(userId).then(function(){afterItemsLoaded();});
+  }).catch(function(){showNotFound();});
+}
+function afterItemsLoaded(){
+  (function(){
     updateCatFilter();
     document.getElementById('loadingScreen').style.display='none';
     document.getElementById('mainContent').style.display='block';
@@ -291,7 +304,43 @@ function loadItems(userId){
     function sendPv(g){if(pvDone)return;pvDone=true;if(g){pv.city=g.city||null;pv.region=g.region||null;pv.country=g.country||null;}track('page_view',{meta:pv});var last=trk.q[trk.q.length-1];if(last&&last.event==='page_view')last.ts=pvTs;}
     if(trk.on){setTimeout(function(){sendPv(null);},2500);fetch('/api/geo').then(function(r){return r.ok?r.json():null;}).then(sendPv).catch(function(){sendPv(null);});}
     try{localStorage.setItem('vcards_seen_'+getSlug(),'1');}catch(e){}
-  }).catch(function(){showNotFound();});
+  })();
+}
+
+// Kits: pacotes de cartas com preço fechado; só aparecem com todas as cartas disponíveis
+var allKits=[];
+function loadKits(userId){
+  return sb.from('kits').select('*').eq('user_id',userId).eq('active',true).then(function(r){
+    var ks=r.data||[];if(!ks.length){allKits=[];return;}
+    return sb.from('kit_items').select('kit_id,inventory_id,position').in('kit_id',ks.map(function(k){return k.id;})).order('position').then(function(ri){
+      var byId={};allItems.forEach(function(i){byId[i.id]=i;});
+      var map={};(ri.data||[]).forEach(function(x){(map[x.kit_id]=map[x.kit_id]||[]).push(x.inventory_id);});
+      allKits=ks.map(function(k){
+        var ids=map[k.id]||[];var cards=ids.map(function(id){return byId[id];});
+        if(!ids.length||cards.some(function(c){return !c;}))return null;
+        var sum=cards.reduce(function(a,c){return a+(parseFloat(c.sale_price)||0);},0);
+        return {kit_id:k.id,id:ids[0],_ids:ids,_key:'kit|'+k.id,name:k.name,description:k.description||'',set_name:'Kit · '+ids.length+' cartas',
+          sale_price:parseFloat(k.sale_price)||0,quantity_available:1,image_url:k.image_url||'',cards:cards,sum:sum};
+      }).filter(Boolean);
+    });
+  }).catch(function(){allKits=[];});
+}
+function kitCardHtml(k){
+  var img;
+  if(k.image_url)img='<img src="'+esc(k.image_url)+'" alt="'+esc(k.name)+'" loading="lazy">';
+  else{var ims=k.cards.filter(function(c){return c.image_url;}).slice(0,4);
+    img=ims.length?'<div class="kit-mosaic">'+ims.map(function(c){return '<img src="'+esc(c.image_url)+'" alt="" loading="lazy">';}).join('')+'</div>':'<i class="ti ti-packages" style="font-size:32px;opacity:0.3"></i>';}
+  var h='<div class="card kit">';
+  h+='<span class="kit-tag"><i class="ti ti-packages"></i> Kit</span>';
+  h+='<div class="card-img">'+img+'</div>';
+  h+='<div class="card-name" style="margin-top:8px">'+esc(k.name)+'</div>';
+  h+='<div class="card-set-wrap"><span class="card-set">'+esc(k.set_name)+'</span></div>';
+  if(k.description)h+='<div style="font-size:11px;color:var(--text2);margin-top:3px">'+esc(k.description)+'</div>';
+  h+='<div class="card-price" style="margin-top:6px">'+fmt(k.sale_price)+(k.sum>k.sale_price?'<span class="kit-old">'+fmt(k.sum)+' avulsas</span>':'')+'</div>';
+  h+='<details class="kit-list"><summary>Ver as '+k.cards.length+' cartas</summary><ul>'+k.cards.map(function(c){return '<li>'+esc(c.name)+'</li>';}).join('')+'</ul></details>';
+  h+=addBtnHtml(k._key);
+  h+='</div>';
+  return h;
 }
 
 // Categorias exibidas no fichario (so as que existem nos itens a venda)
@@ -376,6 +425,9 @@ function filterItems(){
     return true;
   });
   var merged=mergeIdenticalItems(filtered);
+  shownKits=(typeF||langF||condF||catF)?[]:allKits.filter(function(k){
+    return !nameF||k.name.toLowerCase().indexOf(nameF)!==-1||k.cards.some(function(c){return (c.name||'').toLowerCase().indexOf(nameF)!==-1;});
+  });
   merged.sort(function(a,b){
     if(sortF==='price_asc')return (a.sale_price||0)-(b.sale_price||0);
     if(sortF==='price_desc')return (b.sale_price||0)-(a.sale_price||0);
@@ -384,15 +436,17 @@ function filterItems(){
   renderItems(merged);
 }
 
+var shownKits=[];
 function renderItems(items){
   var grid=document.getElementById('itemsGrid');
-  if(!items.length){
+  if(!items.length&&!shownKits.length){
     grid.innerHTML='<div class="empty" style="grid-column:1/-1"><i class="ti ti-mood-empty"></i>Nenhum item encontrado</div>';
     return;
   }
   var html='';
   shownItems={};
   shownList=items;
+  shownKits.forEach(function(k){shownItems[k._key]=k;html+=kitCardHtml(k);});
   for(var idx=0;idx<items.length;idx++){
     var i=items[idx];
     shownItems[i._key]=i;
@@ -470,11 +524,12 @@ function loadCart(){
   renderCartBadge();
 }
 function cartFromItem(i){
-  return {ids:i._ids.slice(),name:i.name,set_name:i.set_name||'',condition:i.condition||'',condition_mod:i.condition_mod||'',language:i.language||'',extras:i.extras||'',image_url:i.image_url||'',card_category:i.card_category||'',price:parseFloat(i.sale_price)||0,max:i.quantity_available||1,qty:1};
+  return {kit_id:i.kit_id||null,ids:i._ids.slice(),name:i.name,set_name:i.set_name||'',condition:i.condition||'',condition_mod:i.condition_mod||'',language:i.language||'',extras:i.extras||'',image_url:i.image_url||'',card_category:i.card_category||'',price:parseFloat(i.sale_price)||0,max:i.quantity_available||1,qty:1};
 }
 // Ao carregar o estoque, atualiza preço/quantidade dos itens do carrinho e tira o que saiu do fichário
 function syncCartWithStock(){
   var byKey={};mergeIdenticalItems(allItems).forEach(function(i){byKey[i._key]=i;});
+  allKits.forEach(function(k){byKey[k._key]=k;});
   var changed=false;
   Object.keys(cart).forEach(function(k){
     var i=byKey[k];
@@ -549,7 +604,7 @@ function sendOrder(){
   try{localStorage.setItem('vcards_customer',JSON.stringify({name:name,wa:wa}));}catch(e){}
   var s1=cartTotals();track('send_order',{meta:{n:s1.n,total:Math.round(s1.t*100)/100}});
   var btn=document.getElementById('cartSend');btn.disabled=true;btn.innerHTML='Enviando...';
-  var items=keys.map(function(k){return {ids:cart[k].ids,qty:cart[k].qty,name:cart[k].name};});
+  var items=keys.map(function(k){var c=cart[k];return c.kit_id?{kit_id:c.kit_id,name:c.name,qty:1}:{ids:c.ids,qty:c.qty,name:c.name};});
   sb.rpc('submit_order_request',{p_slug:getSlug(),p_name:name,p_whatsapp:wa,p_items:items,p_notes:notes||null}).then(function(r){
     btn.disabled=false;btn.innerHTML='<i class="ti ti-send"></i> Enviar pedido';
     if(r.error){err.textContent=(r.error.message||'Não foi possível enviar o pedido. Tente novamente.');return;}

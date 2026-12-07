@@ -272,6 +272,7 @@ tr:hover td{background:var(--bg2)}
       <div class="section-header">
         <h3>Estoque</h3>
         <div style="display:flex;gap:8px">
+          <button class="btn-secondary" style="width:auto" onclick="openKitsModal()" title="Pacotes de cartas do estoque vendidos por preço fechado"><i class="ti ti-packages"></i> Kits</button>
           <button class="btn-secondary" style="width:auto" onclick="openModal('verifyStockModal')"><i class="ti ti-shield-check"></i> Verificar estoque</button>
           <button class="btn-secondary" style="width:auto" onclick="openMarketModal()"><i class="ti ti-refresh"></i> Preços de mercado</button>
           <button class="btn-secondary gr-ai-btn" style="width:auto;display:none" onclick="openGradeModal()" title="Avaliar a condicao de uma carta por foto"><i class="ti ti-zoom-scan"></i> Avaliar carta</button>
@@ -1131,6 +1132,47 @@ tr:hover td{background:var(--bg2)}
   </div>
 </div>
 
+
+<!-- MODAL KITS -->
+<div class="modal-bg" id="kitsModal">
+  <div class="modal modal-wide" style="max-width:1100px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <h3 style="margin:0">Kits</h3>
+      <button class="btn-primary" style="width:auto" onclick="openKitEdit(null)"><i class="ti ti-plus"></i> Novo kit</button>
+    </div>
+    <div style="font-size:12px;color:var(--text2);margin:6px 0 10px">O kit não tem estoque próprio: ele aponta para cartas do estoque. Só aparece no fichário enquanto todas as cartas estiverem <b>A venda</b>/<b>Comodato</b> com saldo. Ao vender, cada carta vira uma linha de venda no mesmo PV, com o preço do kit rateado pelo preço de venda de cada uma.</div>
+    <div id="kitsList"></div>
+    <div class="modal-actions"><button class="btn-secondary" onclick="closeModal('kitsModal')">Fechar</button></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="kitEditModal">
+  <div class="modal modal-wide" style="max-width:1000px">
+    <h3 id="kitEditTitle">Novo kit</h3>
+    <input type="hidden" id="kit-id">
+    <div class="modal-grid">
+      <div class="form-field full"><label>Nome do kit *</label><input type="text" id="kit-name" placeholder="ex: Coleção completa Parceiros Iniciais (27 cartas)"></div>
+      <div class="form-field"><label>Preço do kit (R$) *</label><input type="number" id="kit-price" step="0.01" min="0" oninput="renderKitEditItems()"></div>
+      <div class="form-field"><label>Imagem (URL, opcional)</label><input type="text" id="kit-img" placeholder="vazio = mosaico das cartas"></div>
+      <div class="form-field full"><label>Descrição (aparece no fichário)</label><input type="text" id="kit-desc"></div>
+      <div class="form-field full" style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="kit-active" style="width:16px;height:16px;accent-color:var(--amber)"><label for="kit-active" style="margin:0;font-weight:600;cursor:pointer">Ativo (anunciar no fichário)</label></div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:8px 0">
+      <div class="form-field" style="flex:2;min-width:220px;position:relative"><label>Adicionar carta do estoque</label>
+        <input type="text" id="kit-search" placeholder="Digite o nome da carta..." oninput="kitSearch()" autocomplete="off">
+        <div class="suggest-box" id="kit-sugg" style="display:none;position:absolute;z-index:20;width:100%"></div>
+      </div>
+      <div class="form-field" style="flex:1;min-width:200px"><label>Ou adicionar uma coleção inteira</label>
+        <div style="display:flex;gap:6px"><select id="kit-set" style="flex:1"></select><button class="btn-small" onclick="kitAddSet()"><i class="ti ti-plus"></i></button></div>
+      </div>
+    </div>
+    <div id="kitEditItems"></div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal('kitEditModal')">Cancelar</button>
+      <button class="btn-primary" style="width:auto" id="kitSaveBtn" onclick="saveKit()">Salvar kit</button>
+    </div>
+  </div>
+</div>
 
 <!-- MODAL PERFIL PUBLICO -->
 <div class="modal-bg" id="profileModal">
@@ -2391,6 +2433,7 @@ function orderReqWaLink(o,text){
 // Quanto de cada item do pedido ainda esta "A venda" no estoque agora
 function orderReqItemAvail(it){
   var ids=it.ids||[];
+  if(it.kit_id){var ok=ids.length&&ids.every(function(id){return inventory.some(function(i){return i.id===id&&isSellable(i);});});return ok?1:0;}
   return inventory.filter(function(i){return ids.indexOf(i.id)!==-1&&isSellable(i);})
     .reduce(function(a,i){return a+(i.quantity_available||0);},0);
 }
@@ -2480,6 +2523,12 @@ async function launchSaleFromOrderReq(id){
   document.getElementById('mp-s-platform').value='Fichário';
   var missing=[];
   (o.items||[]).forEach(function(it){
+    if(it.kit_id){
+      var kinv=(it.ids||[]).map(function(id){return inventory.filter(function(i){return i.id===id;})[0];});
+      if(kinv.some(function(i){return !i||!isSellable(i);})){missing.push(it.name+' (kit incompleto)');return;}
+      kitFillMpRows(kinv,parseFloat(it.unit_price)||0);
+      return;
+    }
     var need=it.qty;
     var rows=inventory.filter(function(i){return (it.ids||[]).indexOf(i.id)!==-1&&isSellable(i);});
     rows.forEach(function(inv){
@@ -2496,6 +2545,156 @@ async function launchSaleFromOrderReq(id){
   if(!document.querySelectorAll('#mpSaleRows tr').length)addMpSaleRow();
   renderMpSaleSummary();
   if(missing.length)showToast('Sem estoque "A venda" para: '+missing.join(', '),'error');
+}
+
+// ===== KITS =====
+// Kit = pacote de cartas do estoque com preço fechado. Não duplica estoque:
+// a venda gera uma linha por carta (mesmo PV) com o preço do kit rateado.
+var kits=[],kitItemsMap={},kitEditIds=[];
+async function loadKits(){
+  var r=await sb.from('kits').select('*').eq('user_id',currentUser.id).order('created_at',{ascending:false});
+  kits=r.data||[];
+  var ids=kits.map(function(k){return k.id;});
+  kitItemsMap={};
+  if(ids.length){
+    var ri=await sb.from('kit_items').select('kit_id,inventory_id,position').in('kit_id',ids).order('position');
+    (ri.data||[]).forEach(function(x){(kitItemsMap[x.kit_id]=kitItemsMap[x.kit_id]||[]).push(x.inventory_id);});
+  }
+}
+function kitInvRows(ids){return ids.map(function(id){return inventory.filter(function(i){return i.id===id;})[0]||null;});}
+function kitStatus(k){
+  var rows=kitInvRows(kitItemsMap[k.id]||[]);
+  var miss=rows.filter(function(i){return !i||!isSellable(i);});
+  var cost=0,sum=0;rows.forEach(function(i){if(i){cost+=parseFloat(i.cost_price||0);sum+=parseFloat(i.sale_price||0);}});
+  return {rows:rows,n:rows.length,complete:rows.length>0&&!miss.length,missing:miss,cost:cost,sum:sum};
+}
+// Rateia o total pelo preço de venda de cada carta (centavos de diferença na carta mais cara)
+function kitRateio(rows,total){
+  var base=rows.map(function(i){return parseFloat(i.sale_price||0);});
+  var sum=base.reduce(function(a,b){return a+b;},0);
+  var prices=base.map(function(b){return Math.round((sum>0?b/sum:1/rows.length)*total*100)/100;});
+  var diff=Math.round((total-prices.reduce(function(a,b){return a+b;},0))*100);
+  if(diff&&prices.length){var mi=0;base.forEach(function(b,ix){if(b>base[mi])mi=ix;});prices[mi]=Math.round(prices[mi]*100+diff)/100;}
+  return prices;
+}
+function kitFillMpRows(rows,total){
+  var prices=kitRateio(rows,total);
+  rows.forEach(function(inv,ix){
+    addMpSaleRow();
+    var tr=document.querySelector('#mpSaleRows tr:last-child');
+    selectMpSaleItem(parseInt(tr.getAttribute('data-row-id')),inv.id);
+    tr.querySelector('.mp-s-qty').value=1;
+    var pi=tr.querySelector('.mp-s-price');pi.value=prices[ix].toFixed(2);pi.dataset.basePrice=pi.value;
+  });
+  renderMpSaleSummary();
+}
+async function openKitsModal(){
+  document.getElementById('kitsList').innerHTML='<div style="padding:20px;color:var(--text3)">Carregando...</div>';
+  openModal('kitsModal');
+  await loadKits();renderKitsList();
+}
+function renderKitsList(){
+  var el=document.getElementById('kitsList');
+  if(!kits.length){el.innerHTML='<div class="empty-state"><i class="ti ti-packages"></i>Nenhum kit ainda</div>';return;}
+  el.innerHTML='<div style="overflow-x:auto"><table><thead><tr><th>Kit</th><th>Cartas</th><th>Preço do kit</th><th>Soma avulsas</th><th>Custo</th><th>Margem</th><th>Situação</th><th></th></tr></thead><tbody>'+kits.map(function(k){
+    var st=kitStatus(k);var price=parseFloat(k.sale_price||0);
+    var sit=!k.active?'<span class="badge badge-nosale">Pausado</span>':st.complete?'<span class="badge badge-sale">Completo · no fichário</span>':'<span class="badge badge-hp" title="'+escHtmlAttr(st.missing.map(function(i){return i?i.name:'(carta excluída)';}).join(', '))+'">Incompleto ('+st.missing.length+' fora)</span>';
+    var mg=price>0?((price-st.cost)/price*100).toFixed(0)+'%':'-';
+    return '<tr><td><div style="font-weight:600">'+escShip(k.name)+'</div>'+(k.description?'<div style="font-size:11px;color:var(--text2)">'+escShip(k.description)+'</div>':'')+'</td>'+
+      '<td>'+st.n+'</td><td style="font-weight:700;color:var(--amber-dark)">'+fmt(price)+'</td><td>'+fmt(st.sum)+'</td><td>'+fmt(st.cost)+'</td><td>'+mg+'</td><td>'+sit+'</td>'+
+      '<td style="white-space:nowrap">'+(st.complete?'<button class="btn-small" onclick="sellKit(\''+k.id+'\')"><i class="ti ti-receipt"></i> Vender</button> ':'')+
+      '<button class="btn-small" onclick="openKitEdit(\''+k.id+'\')"><i class="ti ti-pencil"></i></button> '+
+      '<button class="btn-small" title="'+(k.active?'Pausar':'Ativar')+'" onclick="toggleKitActive(\''+k.id+'\')"><i class="ti ti-'+(k.active?'player-pause':'player-play')+'"></i></button> '+
+      '<button class="btn-small" title="Excluir kit" onclick="deleteKit(\''+k.id+'\')"><i class="ti ti-trash"></i></button></td></tr>';
+  }).join('')+'</tbody></table></div>';
+}
+function openKitEdit(id){
+  var k=id?kits.filter(function(x){return x.id===id;})[0]:null;
+  document.getElementById('kitEditTitle').textContent=k?'Editar kit':'Novo kit';
+  document.getElementById('kit-id').value=k?k.id:'';
+  document.getElementById('kit-name').value=k?k.name:'';
+  document.getElementById('kit-price').value=k?k.sale_price:'';
+  document.getElementById('kit-img').value=k&&k.image_url?k.image_url:'';
+  document.getElementById('kit-desc').value=k&&k.description?k.description:'';
+  document.getElementById('kit-active').checked=k?!!k.active:true;
+  document.getElementById('kit-search').value='';document.getElementById('kit-sugg').style.display='none';
+  kitEditIds=k?(kitItemsMap[k.id]||[]).slice():[];
+  var sets={};inventory.forEach(function(i){if(i.set_name&&isSellable(i))sets[i.set_name]=1;});
+  document.getElementById('kit-set').innerHTML='<option value="">Escolha a coleção...</option>'+Object.keys(sets).sort().map(function(x){return '<option>'+escShip(x)+'</option>';}).join('');
+  renderKitEditItems();
+  openModal('kitEditModal');
+}
+function kitSearch(){
+  var v=document.getElementById('kit-search').value.toLowerCase();var box=document.getElementById('kit-sugg');
+  if(v.length<2){box.style.display='none';return;}
+  var m=inventory.filter(function(i){return i.name.toLowerCase().indexOf(v)!==-1&&isSellable(i)&&kitEditIds.indexOf(i.id)===-1;}).slice(0,8);
+  box.style.display='block';
+  box.innerHTML=m.length?m.map(function(i){return '<div class="suggest-item" onclick="kitAddItem(\''+i.id+'\')"><div class="suggest-item-info" style="flex:1"><span class="suggest-item-name">'+escShip(i.name)+'</span><span class="suggest-item-sub">'+escShip(i.set_name||'')+' '+condBadge(i.condition,i.condition_mod)+' '+escShip(i.language||'')+'</span></div><div style="color:var(--amber-dark);font-weight:700">'+fmt(i.sale_price)+'</div></div>';}).join(''):'<div style="padding:12px;color:var(--text3);font-size:13px">Nenhuma carta "A venda" encontrada</div>';
+}
+function kitAddItem(id){if(kitEditIds.indexOf(id)===-1)kitEditIds.push(id);document.getElementById('kit-search').value='';document.getElementById('kit-sugg').style.display='none';renderKitEditItems();}
+function kitAddSet(){
+  var sn=document.getElementById('kit-set').value;if(!sn)return;
+  inventory.filter(function(i){return i.set_name===sn&&isSellable(i);}).sort(function(a,b){return String(a.number||a.name).localeCompare(String(b.number||b.name));})
+    .forEach(function(i){if(kitEditIds.indexOf(i.id)===-1)kitEditIds.push(i.id);});
+  renderKitEditItems();
+}
+function kitRemoveItem(id){kitEditIds=kitEditIds.filter(function(x){return x!==id;});renderKitEditItems();}
+function renderKitEditItems(){
+  var rows=kitInvRows(kitEditIds);var el=document.getElementById('kitEditItems');
+  if(!rows.length){el.innerHTML='<div class="empty-state" style="padding:16px"><i class="ti ti-cards"></i>Adicione as cartas do kit</div>';return;}
+  var total=parseFloat(document.getElementById('kit-price').value)||0;
+  var valid=rows.filter(Boolean);var prices=total>0&&valid.length?kitRateio(valid,total):null;var vi=0;
+  var cost=0,sum=0;valid.forEach(function(i){cost+=parseFloat(i.cost_price||0);sum+=parseFloat(i.sale_price||0);});
+  el.innerHTML='<div style="font-size:12px;color:var(--text2);margin-bottom:6px"><b>'+rows.length+'</b> carta(s) · soma avulsas <b>'+fmt(sum)+'</b> · custo <b>'+fmt(cost)+'</b>'+(total>0?' · kit <b>'+fmt(total)+'</b> ('+(sum>0?((1-total/sum)*100).toFixed(1):'0')+'% de desconto, margem '+((total-cost)/total*100).toFixed(0)+'%)':'')+'</div>'+
+    '<div style="max-height:320px;overflow:auto"><table><thead><tr><th>Carta</th><th>Coleção</th><th>Situação</th><th>Preço avulso</th><th>Rateio no kit</th><th></th></tr></thead><tbody>'+
+    kitEditIds.map(function(id,ix){var i=rows[ix];
+      if(!i)return '<tr><td colspan="5" style="color:var(--danger)">Carta não encontrada no estoque</td><td><button class="mp-rm" onclick="kitRemoveItem(\''+id+'\')"><i class="ti ti-trash"></i></button></td></tr>';
+      var rp=prices?prices[vi++]:null;
+      return '<tr><td>'+escShip(i.name)+'</td><td style="font-size:12px">'+escShip(i.set_name||'')+'</td><td style="font-size:12px'+(isSellable(i)?'':';color:var(--danger)')+'">'+escShip(i.status||'')+' · '+(i.quantity_available||0)+' disp.</td><td>'+fmt(i.sale_price)+'</td><td>'+(rp!=null?fmt(rp):'-')+'</td><td><button class="mp-rm" onclick="kitRemoveItem(\''+id+'\')"><i class="ti ti-trash"></i></button></td></tr>';
+    }).join('')+'</tbody></table></div>';
+}
+async function saveKit(){
+  var id=document.getElementById('kit-id').value;
+  var name=document.getElementById('kit-name').value.trim();
+  var price=parseFloat(document.getElementById('kit-price').value);
+  if(!name){showToast('Informe o nome do kit','error');return;}
+  if(isNaN(price)||price<0){showToast('Informe o preço do kit','error');return;}
+  if(!kitEditIds.length){showToast('Adicione ao menos uma carta','error');return;}
+  var payload={user_id:currentUser.id,name:name,sale_price:price,image_url:document.getElementById('kit-img').value.trim()||null,description:document.getElementById('kit-desc').value.trim()||null,active:document.getElementById('kit-active').checked,updated_at:new Date().toISOString()};
+  var btn=document.getElementById('kitSaveBtn');btn.disabled=true;btn.textContent='Salvando...';
+  var r=id?await sb.from('kits').update(payload).eq('id',id).select().single():await sb.from('kits').insert(payload).select().single();
+  if(r.error){btn.disabled=false;btn.textContent='Salvar kit';showToast('Erro ao salvar o kit: '+r.error.message,'error');return;}
+  var kid=r.data.id;
+  var d=await sb.from('kit_items').delete().eq('kit_id',kid);
+  var ins=d.error?d:await sb.from('kit_items').insert(kitEditIds.map(function(iid,ix){return {kit_id:kid,inventory_id:iid,user_id:currentUser.id,position:ix+1};}));
+  btn.disabled=false;btn.textContent='Salvar kit';
+  if(ins.error){showToast('Kit salvo, mas houve erro nas cartas: '+ins.error.message,'error');}
+  else showToast('Kit salvo');
+  closeModal('kitEditModal');
+  await loadKits();renderKitsList();
+}
+async function toggleKitActive(id){
+  var k=kits.filter(function(x){return x.id===id;})[0];if(!k)return;
+  var r=await sb.from('kits').update({active:!k.active,updated_at:new Date().toISOString()}).eq('id',id);
+  if(r.error){showToast('Erro ao atualizar o kit','error');return;}
+  k.active=!k.active;renderKitsList();
+}
+async function deleteKit(id){
+  var k=kits.filter(function(x){return x.id===id;})[0];if(!k)return;
+  if(!confirm('Excluir o kit "'+k.name+'"?\n\nAs cartas continuam no estoque; só o pacote deixa de existir.'))return;
+  var r=await sb.from('kits').delete().eq('id',id);
+  if(r.error){showToast('Erro ao excluir o kit','error');return;}
+  await loadKits();renderKitsList();showToast('Kit excluído');
+}
+function sellKit(id){
+  var k=kits.filter(function(x){return x.id===id;})[0];if(!k)return;
+  var st=kitStatus(k);
+  if(!st.complete){showToast('Kit incompleto — confira as cartas fora de estoque','error');return;}
+  closeModal('kitsModal');
+  openMpSaleModal();
+  document.getElementById('mpSaleRows').innerHTML='';
+  kitFillMpRows(st.rows,parseFloat(k.sale_price||0));
+  showToast('Kit "'+k.name+'": '+st.n+' cartas rateadas em '+fmt(k.sale_price)+'. Escolha o comprador e registre.');
 }
 
 function shipIsOpen(s){return s.status!=='Entregue';}
