@@ -76,6 +76,18 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:8px;flex-wrap:wrap}
 .section-header h3{font-size:16px;font-weight:600}
 .filters{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
+.ms-wrap{position:relative;display:inline-block}
+.ms-btn{padding:7px 30px 7px 11px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text);font-size:13px;cursor:pointer;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis;text-align:left;font-family:inherit;position:relative;min-width:120px}
+.ms-btn:after{content:'';position:absolute;right:11px;top:50%;margin-top:-3px;border:4px solid transparent;border-top:5px solid var(--text2)}
+.ms-btn.ms-on{border-color:var(--amber);background:var(--amber-bg);font-weight:600}
+.ms-panel{display:none;position:absolute;left:0;top:calc(100% + 4px);z-index:60;background:var(--bg);border:1px solid var(--border2);border-radius:var(--radius-lg);box-shadow:0 6px 20px rgba(0,0,0,0.12);padding:8px;min-width:220px;max-width:340px}
+.ms-panel.open{display:block}
+.ms-list{max-height:300px;overflow-y:auto}
+.ms-panel label{display:flex;gap:7px;align-items:center;font-size:13px;padding:4px 6px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.ms-panel label:hover{background:var(--bg2)}
+.ms-panel .ms-search{width:100%;margin-bottom:6px;padding:6px 9px;border:1px solid var(--border2);border-radius:6px;font-size:12px;box-sizing:border-box}
+.ms-actions{display:flex;justify-content:space-between;border-top:1px solid var(--border);margin-top:6px;padding-top:6px;font-size:12px}
+.ms-actions a{color:var(--blue);cursor:pointer}
 .filters input,.filters select{padding:7px 11px;border:1px solid var(--border2);border-radius:var(--radius);background:var(--bg);color:var(--text);font-size:13px;outline:none}
 .table-wrap{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:13px;min-width:580px}
@@ -4615,13 +4627,14 @@ async function saveMpPurchases(){
 
 function renderInventory(){
   var nameF=(document.getElementById('filterInvName').value||'').toLowerCase();
-  var typeF=document.getElementById('filterInvType').value;
-  var langF=document.getElementById('filterInvLang').value;
-  var condF=document.getElementById('filterInvCond').value;
-  var statusF=document.getElementById('filterInvStatus').value;
-  var supplierF=document.getElementById('filterInvSupplier').value;
-  var setF=document.getElementById('filterInvSet').value;
-  var catF=document.getElementById('filterInvCat').value;
+  // Filtros de multipla escolha (msVals devolve array; vazio = todos)
+  var typeF=msVals('filterInvType');
+  var langF=msVals('filterInvLang');
+  var condF=msVals('filterInvCond');
+  var statusF=msVals('filterInvStatus');
+  var supplierF=msVals('filterInvSupplier');
+  var setF=msVals('filterInvSet');
+  var catF=msVals('filterInvCat');
   // Filtro por pedido de compra (PC): aceita "182", "PC-0182" e varios numeros ("182, 222")
   var ordF=(document.getElementById('filterInvOrder').value||'').match(/\d+/g);
   var ordPurIds=null;
@@ -4630,26 +4643,28 @@ function renderInventory(){
     ordPurIds={};
     purchases.forEach(function(p){if(p.order_no!=null&&ordNos.indexOf(p.order_no)!==-1)ordPurIds[p.id]=true;});
   }
-  var filtered=inventory.filter(function(i){
+  function inF(arr,v){return !arr.length||arr.indexOf(v)!==-1;}
+  // baseFiltered: todos os filtros menos status (alimenta as caixas do resumo)
+  var baseFiltered=inventory.filter(function(i){
     if(ordPurIds&&!(i.purchase_id&&ordPurIds[i.purchase_id]))return false;
-    if(setF&&(i.set_name||'').trim()!==setF)return false;
-    if(catF==='__none__'?!!i.card_category:(catF&&i.card_category!==catF))return false;
+    if(!inF(setF,(i.set_name||'').trim()))return false;
+    if(!inF(catF,i.card_category||'__none__'))return false;
     if(hideZeroStock && (i.quantity_available||0) === 0) return false;
     if(nameF&&i.name.toLowerCase().indexOf(nameF)===-1)return false;
-    if(typeF&&i.product_type!==typeF)return false;
-    if(langF&&i.language!==langF)return false;
-    if(condF&&i.condition!==condF)return false;
-    if(statusF&&(i.status||'A venda')!==statusF)return false;
-    if(supplierF){
+    if(!inF(typeF,i.product_type))return false;
+    if(!inF(langF,i.language))return false;
+    if(!inF(condF,i.condition))return false;
+    if(supplierF.length){
       // So pelo vinculo real (purchase_id): casar pelo nome puxava cartas de outras compras com o mesmo nome
       var pur=i.purchase_id?purchases.filter(function(p){return p.id===i.purchase_id;})[0]:null;
-      if(!pur||(pur.supplier||'')!==supplierF)return false;
+      if(!pur||supplierF.indexOf(pur.supplier||'')===-1)return false;
     }
     return true;
   });
+  var filtered=baseFiltered.filter(function(i){return inF(statusF,normInvStatus(i.status));});
   if(invSortField){filtered.sort(function(a,b){var va=a[invSortField]||'';var vb=b[invSortField]||'';if(typeof va==='number'||typeof vb==='number'){va=parseFloat(va)||0;vb=parseFloat(vb)||0;}else{va=String(va).toLowerCase();vb=String(vb).toLowerCase();}return invSortAsc?(va>vb?1:-1):(va<vb?1:-1);});}
   var tb=document.getElementById('inventoryTable');
-  updateInvSummary(filtered);
+  updateInvSummary(baseFiltered);
   if(!filtered.length){tb.innerHTML='<tr><td colspan="18"><div class="empty-state"><i class="ti ti-package"></i>Nenhum item encontrado</div></td></tr>';updateBulkInvBar();return;}
   tb.innerHTML=filtered.map(function(inv){
     var avail=inv.quantity_available||0;
@@ -8811,6 +8826,92 @@ function toggleSaleField(id,field,value){
   });
 }
 
+// ---- Filtro de multipla escolha ----
+// Transforma um <select> em botao com lista de checkboxes. As opcoes sao lidas do <select>
+// toda vez que abre (fornecedores/colecoes sao repopulados). Ao mudar, dispara o onchange do select.
+var MS_STATE={};
+function msVals(id){return (MS_STATE[id]||[]).slice();}
+function msInit(id){
+  var sel=document.getElementById(id);
+  if(!sel||sel.getAttribute('data-ms'))return;
+  sel.setAttribute('data-ms','1');
+  sel.style.display='none';
+  MS_STATE[id]=[];
+  var wrap=document.createElement('div');
+  wrap.className='ms-wrap';wrap.id=id+'_ms';
+  wrap.innerHTML='<button type="button" class="ms-btn" onclick="msOpen(\''+id+'\',event)"></button><div class="ms-panel" onclick="event.stopPropagation()"></div>';
+  sel.parentNode.insertBefore(wrap,sel.nextSibling);
+  msLabel(id);
+}
+function msOpts(id){
+  var sel=document.getElementById(id);
+  return Array.prototype.slice.call(sel.options).filter(function(o){return o.value!=='';}).map(function(o){return {v:o.value,t:o.textContent};});
+}
+function msEsc(t){return String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');}
+function msLabel(id){
+  var wrap=document.getElementById(id+'_ms');if(!wrap)return;
+  var sel=document.getElementById(id);
+  var vals=MS_STATE[id]||[];
+  var all=sel.options[0]?sel.options[0].textContent:'Todos';
+  var names=vals.map(function(v){var o=msOpts(id).filter(function(x){return x.v===v;})[0];return o?o.t.replace(/\s*\(\d+\)$/,''):v;});
+  var txt=!vals.length?all:(vals.length===1||names.join(' + ').length<=26?names.join(' + '):vals.length+' selecionados');
+  var btn=wrap.querySelector('.ms-btn');
+  btn.textContent=txt;btn.title=vals.length?names.join(', '):'';
+  btn.classList.toggle('ms-on',!!vals.length);
+}
+function msOpen(id,ev){
+  if(ev)ev.stopPropagation();
+  var wrap=document.getElementById(id+'_ms');
+  var panel=wrap.querySelector('.ms-panel');
+  var wasOpen=panel.classList.contains('open');
+  document.querySelectorAll('.ms-panel.open').forEach(function(p){p.classList.remove('open');});
+  if(wasOpen)return;
+  var opts=msOpts(id);
+  panel.innerHTML=(opts.length>10?'<input type="text" class="ms-search" placeholder="Filtrar opções..." oninput="msSearch(this)">':'')
+    +'<div class="ms-list">'+msListHtml(id)+'</div>'
+    +'<div class="ms-actions"><a onclick="msClear(\''+id+'\')">Limpar</a><a onclick="msClose()">Fechar</a></div>';
+  panel.classList.add('open');
+  var s=panel.querySelector('.ms-search');if(s)s.focus();
+}
+function msListHtml(id){
+  var vals=MS_STATE[id]||[];
+  var opts=msOpts(id);
+  if(!opts.length)return '<div style="font-size:12px;color:var(--text3);padding:4px 6px">Sem opções</div>';
+  return opts.map(function(o){
+    return '<label data-t="'+msEsc(o.t.toLowerCase())+'"><input type="checkbox" '+(vals.indexOf(o.v)!==-1?'checked':'')+' data-v="'+msEsc(o.v)+'" onchange="msToggle(\''+id+'\',this.getAttribute(\'data-v\'),this.checked)"> '+msEsc(o.t)+'</label>';
+  }).join('');
+}
+function msSearch(inp){
+  var q=inp.value.toLowerCase();
+  inp.parentNode.querySelectorAll('.ms-list label').forEach(function(l){l.style.display=l.getAttribute('data-t').indexOf(q)!==-1?'':'none';});
+}
+function msClose(){document.querySelectorAll('.ms-panel.open').forEach(function(p){p.classList.remove('open');});}
+// on: true/false = marcar/desmarcar; omitido = alternar (usado pelas caixas do resumo)
+function msToggle(id,v,on){
+  var vals=MS_STATE[id]||[];
+  var has=vals.indexOf(v)!==-1;
+  if(on===undefined)on=!has;
+  if(on&&!has)vals.push(v);
+  if(!on&&has)vals.splice(vals.indexOf(v),1);
+  MS_STATE[id]=vals;
+  msChanged(id);
+}
+function msClear(id){
+  MS_STATE[id]=[];
+  var panel=document.querySelector('#'+id+'_ms .ms-panel.open .ms-list');
+  if(panel)panel.innerHTML=msListHtml(id);
+  msChanged(id);
+}
+function msChanged(id){
+  msLabel(id);
+  var panel=document.querySelector('#'+id+'_ms .ms-panel.open .ms-list');
+  if(panel)panel.querySelectorAll('input[data-v]').forEach(function(c){c.checked=(MS_STATE[id]||[]).indexOf(c.getAttribute('data-v'))!==-1;});
+  var sel=document.getElementById(id);
+  if(sel&&sel.onchange)sel.onchange();
+}
+document.addEventListener('click',function(){msClose();});
+['filterInvType','filterInvLang','filterInvCond','filterInvStatus','filterInvSupplier','filterInvSet','filterInvCat'].forEach(msInit);
+
 // Filtro de colecao: nomes de set distintos do estoque (sem espacos extras)
 function updateSetFilter(){
   var sel=document.getElementById('filterInvSet');
@@ -8824,6 +8925,7 @@ function updateSetFilter(){
     return '<option value="'+esc+'">'+esc+' ('+counts[s]+')</option>';
   }).join('');
   sel.value=current;
+  msLabel('filterInvSet');
 }
 
 function catBadge(c){
@@ -8895,9 +8997,15 @@ function updateInvSummary(list){
   var fmtV=function(v){var n=(parseFloat(v)||0).toFixed(2);var parts=n.split('.');return 'R$ '+parts[0].replace(/\B(?=(\d{3})+(?!\d))/g,'.')+','+parts[1];};
 
   var hidden=invSummaryHidden();
+  var selSt=msVals('filterInvStatus');
   var tVal=0,tQty=0,tCost=0;
   function card(c,val,qty,cost){
-    return '<div style="background:var(--bg);border:1px solid '+c.border+';border-radius:var(--radius-lg);padding:14px 16px;min-height:90px"'+(c.hint?' title="'+c.hint+'"':'')+'>'
+    // Clique na caixa liga/desliga o status no filtro (da para combinar varios); Total geral limpa
+    var isSel=c.st?selSt.indexOf(c.st)!==-1:!selSt.length;
+    var dim=selSt.length&&!isSel;
+    var click=c.st?'msToggle(\'filterInvStatus\',\''+c.st+'\')':'msClear(\'filterInvStatus\')';
+    var tip=(c.hint?c.hint+' ':'')+(c.st?'Clique para filtrar (combina com outras caixas).':'Clique para mostrar todos os status.');
+    return '<div onclick="'+click+'" title="'+tip+'" style="cursor:pointer;background:var(--bg);border:'+(isSel&&selSt.length?'2px':'1px')+' solid '+c.border+';border-radius:var(--radius-lg);padding:'+(isSel&&selSt.length?'13px 15px':'14px 16px')+';min-height:90px;opacity:'+(dim?'0.45':'1')+';transition:opacity .15s">'
       +'<div style="font-size:11px;color:'+(c.labelColor||c.color)+';font-weight:700;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px">'+c.label+'</div>'
       +'<div style="font-size:22px;font-weight:700;color:'+c.color+'">'+fmtV(val)+'</div>'
       +'<div style="font-size:12px;color:var(--text2);margin-top:4px">'+qty+' item(s)</div>'
@@ -8907,10 +9015,11 @@ function updateInvSummary(list){
     var arr=base.filter(function(i){return normInvStatus(i.status)===c.st;});
     var v=sumVal(arr),q=sumQty(arr),k=sumCost(arr);
     if(hidden.indexOf(c.st)!==-1)return '';
-    tVal+=v;tQty+=q;tCost+=k; // Total geral = soma so das caixas selecionadas
+    // Total geral = soma das caixas visiveis; com status filtrado, so dos status escolhidos
+    if(!selSt.length||selSt.indexOf(c.st)!==-1){tVal+=v;tQty+=q;tCost+=k;}
     return card(c,v,q,k);
   }).join('');
-  if(hidden.indexOf('__total__')===-1)html+=card({label:'Total geral',color:'var(--amber-dark)',border:'var(--amber)',hint:'Soma apenas as caixas selecionadas.'},tVal,tQty,tCost);
+  if(hidden.indexOf('__total__')===-1)html+=card({label:'Total geral',color:'var(--amber-dark)',border:'var(--amber)',hint:selSt.length?'Soma dos status filtrados.':'Soma apenas as caixas exibidas.'},tVal,tQty,tCost);
   var el=document.getElementById('invSummary');
   el.innerHTML=html;
   el.style.display=html?'grid':'none';

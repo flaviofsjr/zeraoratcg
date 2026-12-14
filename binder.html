@@ -146,6 +146,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
       <input type="text" id="filterName" placeholder="Buscar item..." oninput="filterItems()" style="width:200px">
       <select id="filterType" onchange="filterItems()"><option value="">Todos tipos</option><option>Carta Avulsa</option><option>Lacrado</option><option>Acessorio</option><option>Lote</option></select>
       <select id="filterCat" onchange="filterItems()"><option value="">Todas categorias</option></select>
+      <select id="filterSet" onchange="filterItems()" style="max-width:240px"><option value="">Todas coleções</option></select>
       <select id="filterLang" onchange="filterItems()"><option value="">Todos idiomas</option><option value="PT-BR">PT-BR</option><option value="EN">EN</option><option value="JP">JP</option><option value="FR">FR</option><option value="CH">CH</option></select>
       <select id="filterCond" onchange="filterItems()"><option value="">Todas condicoes</option><option>M</option><option>NM</option><option>SP</option><option>MP</option><option>HP</option><option>D</option></select>
       <select id="filterSort" onchange="filterItems()">
@@ -236,7 +237,7 @@ function trkSearch(){
 }
 function trkBindUi(){
   document.getElementById('filterName').addEventListener('input',trkSearch);
-  ['filterType','filterCat','filterLang','filterCond'].forEach(function(id){
+  ['filterType','filterCat','filterSet','filterLang','filterCond'].forEach(function(id){
     document.getElementById(id).addEventListener('change',function(e){if(e.target.value)track('filter',{meta:{field:id.replace('filter','').toLowerCase(),value:e.target.value}});});
   });
   document.getElementById('filterSort').addEventListener('change',function(e){track('sort',{meta:{value:e.target.value}});});
@@ -288,6 +289,7 @@ function loadItems(userId){
 function afterItemsLoaded(){
   (function(){
     updateCatFilter();
+    updateSetFilter();
     document.getElementById('loadingScreen').style.display='none';
     document.getElementById('mainContent').style.display='block';
     updateStats();
@@ -357,6 +359,22 @@ function updateCatFilter(){
   sel.style.display=Object.keys(counts).length?'':'none';
 }
 
+// Colecoes (set) exibidas no fichario, com a quantidade disponivel de cada
+function updateSetFilter(){
+  var sel=document.getElementById('filterSet');
+  if(!sel)return;
+  var counts={};
+  allItems.forEach(function(i){var s=(i.set_name||'').trim();if(s)counts[s]=(counts[s]||0)+(i.quantity_available||0);});
+  var names=Object.keys(counts).sort(function(a,b){return a.localeCompare(b,'pt-BR');});
+  var current=sel.value;
+  sel.innerHTML='<option value="">Todas coleções</option>'+names.map(function(s){
+    var e=s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+    return '<option value="'+e+'">'+e+' ('+counts[s]+')</option>';
+  }).join('');
+  if(current&&counts[current])sel.value=current;
+  sel.style.display=names.length?'':'none';
+}
+
 function updateStats(){
   var total=allItems.reduce(function(a,i){return a+(i.quantity_available||0);},0);
   document.getElementById('statItems').textContent=total;
@@ -415,6 +433,7 @@ function filterItems(){
   var langF=document.getElementById('filterLang').value;
   var condF=document.getElementById('filterCond').value;
   var catF=document.getElementById('filterCat').value;
+  var setF=document.getElementById('filterSet').value;
   var sortF=document.getElementById('filterSort').value;
   var filtered=allItems.filter(function(i){
     if(nameF&&i.name.toLowerCase().indexOf(nameF)===-1)return false;
@@ -422,10 +441,11 @@ function filterItems(){
     if(langF&&i.language!==langF)return false;
     if(condF&&i.condition!==condF)return false;
     if(catF&&i.card_category!==catF)return false;
+    if(setF&&(i.set_name||'').trim()!==setF)return false;
     return true;
   });
   var merged=mergeIdenticalItems(filtered);
-  shownKits=(typeF||langF||condF||catF)?[]:allKits.filter(function(k){
+  shownKits=(typeF||langF||condF||catF||setF)?[]:allKits.filter(function(k){
     return !nameF||k.name.toLowerCase().indexOf(nameF)!==-1||k.cards.some(function(c){return (c.name||'').toLowerCase().indexOf(nameF)!==-1;});
   });
   merged.sort(function(a,b){
