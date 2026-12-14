@@ -4644,24 +4644,34 @@ function renderInventory(){
     purchases.forEach(function(p){if(p.order_no!=null&&ordNos.indexOf(p.order_no)!==-1)ordPurIds[p.id]=true;});
   }
   function inF(arr,v){return !arr.length||arr.indexOf(v)!==-1;}
-  // baseFiltered: todos os filtros menos status (alimenta as caixas do resumo)
-  var baseFiltered=inventory.filter(function(i){
-    if(ordPurIds&&!(i.purchase_id&&ordPurIds[i.purchase_id]))return false;
-    if(!inF(setF,(i.set_name||'').trim()))return false;
-    if(!inF(catF,i.card_category||'__none__'))return false;
-    if(hideZeroStock && (i.quantity_available||0) === 0) return false;
-    if(nameF&&i.name.toLowerCase().indexOf(nameF)===-1)return false;
-    if(!inF(typeF,i.product_type))return false;
-    if(!inF(langF,i.language))return false;
-    if(!inF(condF,i.condition))return false;
-    if(supplierF.length){
-      // So pelo vinculo real (purchase_id): casar pelo nome puxava cartas de outras compras com o mesmo nome
-      var pur=i.purchase_id?purchases.filter(function(p){return p.id===i.purchase_id;})[0]:null;
-      if(!pur||supplierF.indexOf(pur.supplier||'')===-1)return false;
-    }
-    return true;
+  // Filtros em cascata: cada lista so mostra opcoes que existem com os OUTROS filtros aplicados
+  var purById={};purchases.forEach(function(p){purById[p.id]=p;});
+  var facets=[
+    {id:'filterInvType',    sel:typeF,     get:function(i){return i.product_type||'';}},
+    {id:'filterInvLang',    sel:langF,     get:function(i){return i.language||'';}},
+    {id:'filterInvCond',    sel:condF,     get:function(i){return i.condition||'';}},
+    {id:'filterInvStatus',  sel:statusF,   get:function(i){return normInvStatus(i.status);}},
+    // So pelo vinculo real (purchase_id): casar pelo nome puxava cartas de outras compras com o mesmo nome
+    {id:'filterInvSupplier',sel:supplierF, get:function(i){var p=i.purchase_id?purById[i.purchase_id]:null;return p?(p.supplier||''):'';}},
+    {id:'filterInvSet',     sel:setF,      get:function(i){return (i.set_name||'').trim();}},
+    {id:'filterInvCat',     sel:catF,      get:function(i){return i.card_category||'__none__';}}
+  ];
+  var avail={};facets.forEach(function(f){avail[f.id]={};});
+  var baseFiltered=[],filtered=[];
+  inventory.forEach(function(i){
+    // Filtros fixos (busca, pedido, esgotados)
+    if(ordPurIds&&!(i.purchase_id&&ordPurIds[i.purchase_id]))return;
+    if(hideZeroStock && (i.quantity_available||0) === 0) return;
+    if(nameF&&i.name.toLowerCase().indexOf(nameF)===-1)return;
+    var vals=[],fails=0,failIdx=-1;
+    facets.forEach(function(f,k){var v=f.get(i);vals.push(v);if(!inF(f.sel,v)){fails++;failIdx=k;}});
+    // Conta a opcao de uma lista quando o item passa em todos os outros filtros
+    facets.forEach(function(f,k){if(fails===0||(fails===1&&failIdx===k))avail[f.id][vals[k]]=(avail[f.id][vals[k]]||0)+1;});
+    // baseFiltered: todos os filtros menos status (alimenta as caixas do resumo)
+    if(fails===0||(fails===1&&failIdx===3))baseFiltered.push(i);
+    if(fails===0)filtered.push(i);
   });
-  var filtered=baseFiltered.filter(function(i){return inF(statusF,normInvStatus(i.status));});
+  MS_AVAIL=avail;
   if(invSortField){filtered.sort(function(a,b){var va=a[invSortField]||'';var vb=b[invSortField]||'';if(typeof va==='number'||typeof vb==='number'){va=parseFloat(va)||0;vb=parseFloat(vb)||0;}else{va=String(va).toLowerCase();vb=String(vb).toLowerCase();}return invSortAsc?(va>vb?1:-1):(va<vb?1:-1);});}
   var tb=document.getElementById('inventoryTable');
   updateInvSummary(baseFiltered);
@@ -8830,6 +8840,7 @@ function toggleSaleField(id,field,value){
 // Transforma um <select> em botao com lista de checkboxes. As opcoes sao lidas do <select>
 // toda vez que abre (fornecedores/colecoes sao repopulados). Ao mudar, dispara o onchange do select.
 var MS_STATE={};
+var MS_AVAIL={}; // {selectId:{valor:qtd}} preenchido pelo renderInventory (filtros em cascata)
 function msVals(id){return (MS_STATE[id]||[]).slice();}
 function msInit(id){
   var sel=document.getElementById(id);
@@ -8843,9 +8854,15 @@ function msInit(id){
   sel.parentNode.insertBefore(wrap,sel.nextSibling);
   msLabel(id);
 }
-function msOpts(id){
+function msOpts(id,onlyAvail){
   var sel=document.getElementById(id);
-  return Array.prototype.slice.call(sel.options).filter(function(o){return o.value!=='';}).map(function(o){return {v:o.value,t:o.textContent};});
+  var av=MS_AVAIL[id],vals=MS_STATE[id]||[];
+  var opts=Array.prototype.slice.call(sel.options).filter(function(o){return o.value!=='';}).map(function(o){return {v:o.value,t:o.textContent};});
+  if(!onlyAvail||!av)return opts;
+  // So opcoes que existem com os outros filtros (as ja marcadas ficam sempre, para poder desmarcar)
+  return opts.filter(function(o){return av[o.v]||vals.indexOf(o.v)!==-1;}).map(function(o){
+    return {v:o.v,t:o.t.replace(/\s*\(\d+\)$/,'')+' ('+(av[o.v]||0)+')'};
+  });
 }
 function msEsc(t){return String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');}
 function msLabel(id){
@@ -8866,7 +8883,7 @@ function msOpen(id,ev){
   var wasOpen=panel.classList.contains('open');
   document.querySelectorAll('.ms-panel.open').forEach(function(p){p.classList.remove('open');});
   if(wasOpen)return;
-  var opts=msOpts(id);
+  var opts=msOpts(id,true);
   panel.innerHTML=(opts.length>10?'<input type="text" class="ms-search" placeholder="Filtrar opções..." oninput="msSearch(this)">':'')
     +'<div class="ms-list">'+msListHtml(id)+'</div>'
     +'<div class="ms-actions"><a onclick="msClear(\''+id+'\')">Limpar</a><a onclick="msClose()">Fechar</a></div>';
@@ -8875,7 +8892,7 @@ function msOpen(id,ev){
 }
 function msListHtml(id){
   var vals=MS_STATE[id]||[];
-  var opts=msOpts(id);
+  var opts=msOpts(id,true);
   if(!opts.length)return '<div style="font-size:12px;color:var(--text3);padding:4px 6px">Sem opções</div>';
   return opts.map(function(o){
     return '<label data-t="'+msEsc(o.t.toLowerCase())+'"><input type="checkbox" '+(vals.indexOf(o.v)!==-1?'checked':'')+' data-v="'+msEsc(o.v)+'" onchange="msToggle(\''+id+'\',this.getAttribute(\'data-v\'),this.checked)"> '+msEsc(o.t)+'</label>';
