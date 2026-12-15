@@ -6606,9 +6606,15 @@ function zrLigaBookmarklet(){
     if(ev.source!==op||!ev.data||ev.data.type!=='zr-job'||window.__zrRun)return;
     run(ev.data.items,ev.origin,ev.data.ingest||null);
   });
-  op.postMessage({type:'zr-ready'},'*');
+  var zrVer=(function(s){var x=0;for(var i=0;i<s.length;i++)x=(x*31+s.charCodeAt(i))|0;return x;})(String(zrLigaBookmarklet));
+  window.addEventListener('message',function(ev){
+    if(ev.source===op&&ev.data&&ev.data.type==='zr-outdated')say('<b style="color:#ffb4a8">Este favorito esta desatualizado.</b><br>Volte ao ZeraoraTCG, arraste o botao amarelo "Atualizar ZeraoraTCG" de novo para a barra de favoritos (substituindo este) e clique nele outra vez.');
+  });
+  op.postMessage({type:'zr-ready',ver:zrVer},'*');
 }
 
+// "Impressao digital" do codigo do favorito: o site so aceita o favorito com o codigo atual
+function mpBmVersion(){var s=String(zrLigaBookmarklet),x=0;for(var i=0;i<s.length;i++)x=(x*31+s.charCodeAt(i))|0;return x;}
 function mpEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function mpSetStatus(t){var el=document.getElementById('mpStatus');if(el)el.textContent=t;}
 var MP_LANG_LABEL={'PT-BR':'Português','PT/EN':'Português/Inglês','EN':'Inglês','JP':'Japonês','CH':'Chinês','KO':'Coreano','FR':'Francês','ES':'Espanhol','DE':'Alemão','IT':'Italiano'};
@@ -6751,6 +6757,12 @@ window.addEventListener('message',function(ev){
   var d=ev.data||{};
   if(d.type==='zr-ready'){
     if(!currentUser)return;
+    if(d.ver!==mpBmVersion()){
+      ev.source.postMessage({type:'zr-outdated'},ev.origin);
+      mpSetStatus('O favorito da barra esta desatualizado. Arraste o botao amarelo "Atualizar ZeraoraTCG" de novo para a barra (substituindo o antigo) e clique nele outra vez na aba da Liga.');
+      showToast('Favorito desatualizado: arraste o botao de novo para a barra','error');
+      return;
+    }
     if(!mpJob){mpJob=mpBuildJob();mpStats={ok:0,err:0};mpReceived=0;}
     var src=ev.source,org=ev.origin,job=mpJob;
     mpGetIngestKey().then(function(key){
