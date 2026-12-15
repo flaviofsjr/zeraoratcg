@@ -270,7 +270,7 @@ tr:hover td{background:var(--bg2)}
       </div>
       <div class="table-wrap">
       <div class="filters">
-        <input type="text" id="filterPurName" placeholder="Buscar por carta, fornecedor..." oninput="renderPurchases()" style="width:190px"><input type="text" id="filterPurOrder" placeholder="Pedido (ex: 90)" oninput="renderPurchases()" style="width:120px">
+        <input type="text" id="filterPurName" placeholder="Buscar por carta, fornecedor..." oninput="debounced('renderPurchases')" style="width:190px"><input type="text" id="filterPurOrder" placeholder="Pedido (ex: 90)" oninput="renderPurchases()" style="width:120px">
         <select id="filterPurType" onchange="renderPurchases()"><option value="">Todos tipos</option><option>Carta Avulsa</option><option>Lacrado</option><option>Acessorio</option><option>Lote</option></select>
         <select id="filterPurSupplier" onchange="renderPurchases()"><option value="">Todos fornecedores</option></select>
       </div>
@@ -286,7 +286,7 @@ tr:hover td{background:var(--bg2)}
         <div style="display:flex;gap:8px">
           <button class="btn-secondary" style="width:auto" onclick="openKitsModal()" title="Pacotes de cartas do estoque vendidos por preço fechado"><i class="ti ti-packages"></i> Kits</button>
           <button class="btn-secondary" style="width:auto" onclick="openModal('verifyStockModal')"><i class="ti ti-shield-check"></i> Verificar estoque</button>
-          <button class="btn-secondary" style="width:auto" onclick="openMarketModal()"><i class="ti ti-refresh"></i> Preços de mercado</button>
+          <button class="btn-secondary" style="width:auto" onclick="openMarketModal()"><i class="ti ti-coin"></i> Menor da Liga</button>
           <button class="btn-secondary gr-ai-btn" style="width:auto;display:none" onclick="openGradeModal()" title="Avaliar a condicao de uma carta por foto"><i class="ti ti-zoom-scan"></i> Avaliar carta</button>
           <a class="btn-secondary" style="width:auto;text-decoration:none;display:inline-flex;align-items:center;gap:4px" href="/anuncio" target="_blank" title="Gerar imagens e texto para anunciar no WhatsApp"><i class="ti ti-speakerphone"></i> Modo anúncio</a><button class="btn-secondary" style="width:auto" onclick="exportInventory()"><i class="ti ti-download"></i> CSV</button>
           <button class="btn-secondary" style="width:auto" id="toggleZeroBtn" onclick="toggleZeroStock()"><i class="ti ti-eye-off"></i> Ocultar esgotados</button>
@@ -298,7 +298,7 @@ tr:hover td{background:var(--bg2)}
       </div>
       <div id="invSummary" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:1.25rem"></div>
       <div class="filters">
-        <input type="text" id="filterInvName" placeholder="Buscar por carta, fornecedor, set, condição..." oninput="renderInventory()" style="width:190px"><input type="text" id="filterInvOrder" placeholder="Pedido (ex: 182, 222)" title="Numero do pedido de compra (PC). Aceita varios separados por virgula ou espaco." oninput="renderInventory()" style="width:140px">
+        <input type="text" id="filterInvName" placeholder="Buscar por carta, fornecedor, set, condição..." oninput="debounced('renderInventory')" style="width:190px"><input type="text" id="filterInvOrder" placeholder="Pedido (ex: 182, 222)" title="Numero do pedido de compra (PC). Aceita varios separados por virgula ou espaco." oninput="renderInventory()" style="width:140px">
         <select id="filterInvType" onchange="renderInventory()"><option value="">Todos tipos</option><option>Carta Avulsa</option><option>Lacrado</option><option>Acessorio</option><option>Lote</option></select>
         <select id="filterInvLang" onchange="renderInventory()"><option value="">Todos idiomas</option><option>PT-BR</option><option>EN</option><option>JP</option><option>FR</option><option>CH</option></select>
         <select id="filterInvCond" onchange="renderInventory()"><option value="">Todas condicoes</option><option>M</option><option>NM</option><option>SP</option><option>MP</option><option>HP</option><option>D</option></select>
@@ -313,7 +313,7 @@ tr:hover td{background:var(--bg2)}
         <button class="btn-small" style="width:auto;margin-left:auto" onclick="clearInvSelection()">Limpar selecao</button>
       </div>
       <div class="table-wrap">
-        <table><thead><tr><th style="width:26px"><input type="checkbox" id="selectAllInv" onchange="toggleSelectAllInv(this)"></th><th>Foto</th><th onclick="sortTable('inv','name')" style="cursor:pointer;user-select:none">Nome ↕</th><th onclick="sortTable('inv','product_type')" style="cursor:pointer;user-select:none">Tipo ↕</th><th onclick="sortTable('inv','card_category')" style="cursor:pointer;user-select:none">Categoria ↕</th><th onclick="sortTable('inv','set_name')" style="cursor:pointer;user-select:none">Set ↕</th><th onclick="sortTable('inv','language')" style="cursor:pointer;user-select:none">Idioma ↕</th><th onclick="sortTable('inv','condition')" style="cursor:pointer;user-select:none">Cond. ↕</th><th onclick="sortTable('inv','quantity_available')" style="cursor:pointer;user-select:none">Disponivel ↕</th><th onclick="sortTable('inv','quantity_total')" style="cursor:pointer;user-select:none">Total ↕</th><th onclick="sortTable('inv','cost_price')" style="cursor:pointer;user-select:none">Custo ↕</th><th onclick="sortTable('inv','sale_price')" style="cursor:pointer;user-select:none">Preco venda ↕</th><th>Margem</th><th onclick="sortTable('inv','market_price')" style="cursor:pointer;user-select:none" title="Ultima venda na Liga na mesma condicao, idioma e extras">Preço Mercado ↕</th><th onclick="sortTable('inv','market_lowest_price')" style="cursor:pointer;user-select:none" title="Menor anuncio atual na Liga na mesma condicao, idioma e extras">Menor Liga ↕</th><th onclick="sortTable('inv','market_sold_qty')" style="cursor:pointer;user-select:none" title="Unidades vendidas na Liga nos ultimos 12 meses nessa condicao">Vendas 12m ↕</th><th onclick="sortTable('inv','received_at')" style="cursor:pointer;user-select:none" title="Data em que o item chegou (base do aging)">Recebido ↕</th><th onclick="sortTable('inv','status')" style="cursor:pointer;user-select:none">Status ↕</th><th></th></tr></thead>
+        <table><thead><tr><th style="width:26px"><input type="checkbox" id="selectAllInv" onchange="toggleSelectAllInv(this)"></th><th>Foto</th><th onclick="sortTable('inv','name')" style="cursor:pointer;user-select:none">Nome ↕</th><th onclick="sortTable('inv','product_type')" style="cursor:pointer;user-select:none">Tipo ↕</th><th onclick="sortTable('inv','card_category')" style="cursor:pointer;user-select:none">Categoria ↕</th><th onclick="sortTable('inv','set_name')" style="cursor:pointer;user-select:none">Set ↕</th><th onclick="sortTable('inv','language')" style="cursor:pointer;user-select:none">Idioma ↕</th><th onclick="sortTable('inv','condition')" style="cursor:pointer;user-select:none">Cond. ↕</th><th onclick="sortTable('inv','quantity_available')" style="cursor:pointer;user-select:none">Disponivel ↕</th><th onclick="sortTable('inv','quantity_total')" style="cursor:pointer;user-select:none">Total ↕</th><th onclick="sortTable('inv','cost_price')" style="cursor:pointer;user-select:none">Custo ↕</th><th onclick="sortTable('inv','sale_price')" style="cursor:pointer;user-select:none">Preco venda ↕</th><th>Margem</th><th onclick="sortTable('inv','market_lowest_price')" style="cursor:pointer;user-select:none" title="Menor anuncio atual na Liga na mesma condicao, idioma e extras">Menor Liga ↕</th><th onclick="sortTable('inv','received_at')" style="cursor:pointer;user-select:none" title="Data em que o item chegou (base do aging)">Recebido ↕</th><th onclick="sortTable('inv','status')" style="cursor:pointer;user-select:none">Status ↕</th><th></th></tr></thead>
         <tbody id="inventoryTable"><tr><td colspan="18"><div class="empty-state"><i class="ti ti-package"></i>Estoque vazio — registre compras para popular</div></td></tr></tbody></table>
       </div>
     </div>
@@ -331,7 +331,7 @@ tr:hover td{background:var(--bg2)}
         </div>
       </div>
       <div class="filters">
-        <input type="text" id="filterSaleName" placeholder="Buscar por carta, comprador..." oninput="renderSales()" style="width:190px"><input type="text" id="filterSaleOrder" placeholder="Pedido (ex: 198)" oninput="renderSales()" style="width:120px">
+        <input type="text" id="filterSaleName" placeholder="Buscar por carta, comprador..." oninput="debounced('renderSales')" style="width:190px"><input type="text" id="filterSaleOrder" placeholder="Pedido (ex: 198)" oninput="renderSales()" style="width:120px">
         <input type="month" id="filterSaleMonth" onchange="renderSales()">
         <select id="filterPlatform" onchange="renderSales()"><option value="">Todas plataformas</option></select>
       </div>
@@ -910,25 +910,22 @@ tr:hover td{background:var(--bg2)}
   </div>
 </div>
 
-<!-- MODAL PRECOS DE MERCADO (Liga Pokemon - ultimas vendas) -->
+<!-- MODAL MENOR PRECO DA LIGA -->
 <div class="modal-bg" id="marketModal">
-  <div class="modal" style="max-width:1100px">
-    <h3>Preços de mercado — últimas vendas na Liga</h3>
+  <div class="modal" style="max-width:760px">
+    <h3>Menor preço da Liga</h3>
     <div style="background:var(--bg2);border-radius:var(--radius);padding:12px 14px;font-size:13px;line-height:1.55">
       <b>Como atualizar</b>
       <ol style="margin:6px 0 0 18px;padding:0">
         <li>Só na primeira vez: arraste este botão para a barra de favoritos do navegador →
           <a id="mpBookmarklet" href="#" onclick="event.preventDefault();showToast('Arraste este botao para a barra de favoritos');" style="display:inline-block;background:var(--amber);color:#2C1A00;font-weight:700;padding:3px 10px;border-radius:8px;text-decoration:none;margin-left:4px">Atualizar ZeraoraTCG</a></li>
-        <li>Esteja logado na Liga Pokémon nesse navegador.</li>
-        <li>Clique em <b>Iniciar atualização</b>. A Liga abre em outra aba; nela, clique no favorito <b>Atualizar ZeraoraTCG</b>.</li>
-        <li>Deixe as duas abas abertas. Cada carta leva ~3 segundos. A Liga permite 200 consultas a cada 4 horas, então cada rodada pega até 190 cartas, começando pelas que estão há mais tempo sem atualizar. Os resultados aparecem aqui como <b>propostas</b> e só entram no estoque quando você aprovar.</li>
-        <li>Para consultar uma carta só: na linha do estoque, clique no ícone <i class="ti ti-zoom-money"></i> <b>Menor na Liga</b> e, na aba que abrir, clique no mesmo favorito. Ele destaca a oferta mais barata na sua condição, idioma e extras.</li>
+        <li>Clique em <b>Atualizar menor da Liga</b>. A Liga abre em outra aba; nela, clique no favorito <b>Atualizar ZeraoraTCG</b>.</li>
+        <li>Deixe as duas abas abertas até terminar (~2,5 s por carta). O menor anúncio na mesma condição, idioma e extras vai direto para a coluna <b>Menor Liga</b> do estoque.</li>
+        <li>Para ver uma carta só: na linha do estoque, clique no ícone <i class="ti ti-zoom-money"></i> <b>Menor na Liga</b> e, na aba que abrir, clique no mesmo favorito. Ele destaca a oferta mais barata.</li>
       </ol>
       <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
-        <button class="btn-primary" style="width:auto" onclick="mpStartRun()"><i class="ti ti-player-play"></i> Iniciar atualização</button>
-        <button class="btn-primary" style="width:auto;background:#1e293b" onclick="mpStartNight()" title="Menor anuncio na Liga de todas as cartas, inclusive colecoes; sem limite de consultas; grava direto no estoque"><i class="ti ti-coin"></i> Atualizar menor da Liga (todas)</button>
-        <button class="btn-secondary" style="width:auto" onclick="mpStartNight(30)" title="Teste: menor anuncio das 30 cartas de maior preco de venda (~2 min)"><i class="ti ti-flask"></i> Testar: 30 mais caras</button>
-        <button class="btn-secondary" style="width:auto" onclick="mpStartRun(10)" title="Roda só 10 cartas, misturando idiomas e condições"><i class="ti ti-flask"></i> Testar com 10 cartas</button>
+        <button class="btn-primary" style="width:auto" onclick="mpStart()"><i class="ti ti-coin"></i> Atualizar menor da Liga</button>
+        <button class="btn-secondary" style="width:auto" onclick="mpStart(30)" title="So as 30 cartas de maior preco de venda (~2 min)"><i class="ti ti-flask"></i> Só as 30 mais caras</button>
         <span id="mpStatus" style="color:var(--text2)"></span>
       </div>
       <details style="margin-top:8px">
@@ -936,20 +933,6 @@ tr:hover td{background:var(--bg2)}
         <textarea id="mpPaste" rows="3" style="width:100%;margin-top:6px;font-size:12px" placeholder="No favorito da Liga, clique em 'Copiar resultados' e cole aqui"></textarea>
         <button class="btn-secondary" style="width:auto;margin-top:6px" onclick="mpImportPasted()">Importar resultados colados</button>
       </details>
-    </div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <b id="mpCount" style="font-size:13px"></b>
-      <span style="flex:1"></span>
-      <button class="btn-secondary" style="width:auto" onclick="mpSelectAll(true)">Selecionar todos com preço</button>
-      <button class="btn-secondary" style="width:auto" onclick="mpSelectAll(false)">Limpar seleção</button>
-      <button class="btn-secondary" style="width:auto" onclick="mpDecide('descartada')"><i class="ti ti-x"></i> Descartar selecionados</button>
-      <button class="btn-primary" style="width:auto" onclick="mpDecide('aprovada')"><i class="ti ti-check"></i> Aprovar selecionados</button>
-    </div>
-    <div style="overflow:auto;max-height:55vh;border:1px solid var(--border);border-radius:var(--radius)">
-      <table style="width:100%;font-size:12px">
-        <thead><tr><th style="width:26px"></th><th>Carta</th><th>Preço venda</th><th>Mercado atual</th><th>Última venda Liga</th><th>Vendas 12m</th><th>Média recentes</th><th>Dif. %</th><th>Menor anúncio agora</th><th>Observação</th></tr></thead>
-        <tbody id="mpTable"></tbody>
-      </table>
     </div>
     <div class="modal-actions">
       <button class="btn-secondary" onclick="closeModal('marketModal')">Fechar</button>
@@ -3863,14 +3846,14 @@ function selectWishlistProduct(id){
   document.getElementById('w-img').value=p.image_url||'';
   if(p.set_name) document.getElementById('w-set').value=p.set_name;
   if(p.liga_url && !document.getElementById('w-liga').value) document.getElementById('w-liga').value=p.liga_url;
-  // sugere o Preco Mercado (ultima venda na Liga) do estoque/cadastro
+  // sugere o Menor da Liga do estoque (mesma carta) ou o preco de mercado do cadastro
   var mkt=null, src='';
   var lang=document.getElementById('w-lang').value, cond=document.getElementById('w-cond').value;
-  var invs=(typeof inventory!=='undefined'&&inventory)?inventory.filter(function(i){return i.name===p.name&&i.market_price!=null;}):[];
+  var invs=(typeof inventory!=='undefined'&&inventory)?inventory.filter(function(i){return i.name===p.name&&i.market_lowest_price!=null;}):[];
   var exact=invs.filter(function(i){return i.language===lang&&i.condition===cond;})[0];
-  if(exact){ mkt=exact.market_price; src='Preço Mercado do estoque ('+lang+' '+cond+')'; }
-  else if(p.market_price){ mkt=p.market_price; src='Preço Mercado do cadastro'; }
-  else if(invs[0]){ mkt=invs[0].market_price; src='Preço Mercado do estoque ('+(invs[0].language||'')+' '+(invs[0].condition||'')+')'; }
+  if(exact){ mkt=exact.market_lowest_price; src='Menor da Liga no estoque ('+lang+' '+cond+')'; }
+  else if(p.market_price){ mkt=p.market_price; src='Preço de mercado do cadastro'; }
+  else if(invs[0]){ mkt=invs[0].market_lowest_price; src='Menor da Liga no estoque ('+(invs[0].language||'')+' '+(invs[0].condition||'')+')'; }
   var hint=document.getElementById('w-liga-hint');
   if(mkt!=null){
     hint.innerHTML='<a href="#" onclick="document.getElementById(\'w-liga-price\').value=\''+mkt+'\';wishPreview();return false;" style="color:var(--amber-dark)">Usar '+fmt(mkt)+'</a> — '+src;
@@ -4280,12 +4263,33 @@ function langFlag(l){
   return '<img src="https://flagcdn.com/24x18/'+code+'.png" srcset="https://flagcdn.com/48x36/'+code+'.png 2x" alt="'+l+'" title="'+l+'" loading="lazy" style="width:22px;height:16px;object-fit:cover;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,0.15);vertical-align:middle">';
 }
 
+// ===== Desempenho =====
+// Indices por id/nome: as tabelas buscavam o catalogo inteiro (milhares de itens) a cada linha.
+// Reconstruidos no inicio de cada render (rapido) e sempre que a lista muda de tamanho.
+var _idx={};
+function idxReset(){_idx={};}
+function idxBy(name,arr,keyFn){var c=_idx[name];if(c&&c.arr===arr&&c.len===arr.length)return c.map;var m={};for(var i=0;i<arr.length;i++){var k=keyFn(arr[i]);if(k!=null&&k!==''&&!(k in m))m[k]=arr[i];}_idx[name]={arr:arr,len:arr.length,map:m};return m;}
+function prodById(id){return id?idxBy('prodId',products,function(p){return p.id;})[id]||null:null;}
+function prodByNameLiga(n){return n?idxBy('prodNameLiga',products,function(p){return p.name&&p.liga_url?p.name.toLowerCase():null;})[n.toLowerCase()]||null:null;}
+function prodByNameImg(n){return n?idxBy('prodNameImg',products,function(p){return p.name&&p.image_url?p.name.toLowerCase():null;})[n.toLowerCase()]||null:null;}
+function purById(id){return id?idxBy('purId',purchases,function(p){return p.id;})[id]||null:null;}
+function invById(id){return id?idxBy('invId',inventory,function(i){return i.id;})[id]||null:null;}
+function supById(id){return id?idxBy('supId',suppliers,function(s){return s.id;})[id]||null:null;}
+function invByPurchase(pid){return pid?idxBy('invPur',inventory,function(i){return i.purchase_id;})[pid]||null:null;}
+// Paginacao: desenha as primeiras linhas e um botao "Mostrar mais" (o resto dos numeros considera a lista toda)
+var LIST_LIMIT={inv:200,sale:200,pur:200},LIST_SIG={},LIST_ROWS={inv:[],sale:[],pur:[]};
+function listLimit(key,sig){if(LIST_SIG[key]!==sig){LIST_SIG[key]=sig;LIST_LIMIT[key]=200;}return LIST_LIMIT[key];}
+function moreRow(key,shown,total,cols,fn){return shown<total?'<tr><td colspan="'+cols+'" style="text-align:center;padding:14px"><button class="btn-secondary" style="width:auto" onclick="LIST_LIMIT.'+key+'+=400;'+fn+'()">Mostrar mais ('+shown+' de '+total+')</button></td></tr>':'';}
+// Busca enquanto digita: espera uma pausa curta em vez de redesenhar a cada letra
+var _deb={};function debounced(fn,ms){clearTimeout(_deb[fn]);_deb[fn]=setTimeout(function(){window[fn]();},ms||180);}
+
 function imgCell(url){
-  if(url){return '<img src="'+url+'" class="inv-img" style="cursor:zoom-in" onclick="openLightbox(event,\''+url+'\')" onerror="this.style.display=\'none\'">';}
+  if(url){return '<img src="'+url+'" loading="lazy" decoding="async" class="inv-img" style="cursor:zoom-in" onclick="openLightbox(event,\''+url+'\')" onerror="this.style.display=\'none\'">';}
   return '<div class="inv-img-placeholder"><i class="ti ti-photo-off"></i></div>';
 }
 
 function renderPurchases(){
+  idxReset();
   var purNameF=(document.getElementById('filterPurName').value||'').toLowerCase();
   var purTypeF=document.getElementById('filterPurType').value;
   var purSupF=document.getElementById('filterPurSupplier').value;
@@ -4304,11 +4308,13 @@ function renderPurchases(){
   if(purSortField){purList.sort(function(a,b){var va=a[purSortField]||'';var vb=b[purSortField]||'';if(typeof va==='number'||typeof vb==='number'){va=parseFloat(va)||0;vb=parseFloat(vb)||0;}else{va=String(va).toLowerCase();vb=String(vb).toLowerCase();}return purSortAsc?(va>vb?1:-1):(va<vb?1:-1);});}
   var tb=document.getElementById('purchasesTable');
   if(!purList.length){tb.innerHTML='<tr><td colspan="12"><div class="empty-state"><i class="ti ti-shopping-bag"></i>Nenhuma compra registrada</div></td></tr>';return;}
-  tb.innerHTML=purList.map(function(p){
+  LIST_ROWS.pur=purList;
+  var purLim=listLimit('pur',[purNameF,purTypeF,purSupF,document.getElementById('filterPurOrder').value,purSortField,purSortAsc].join('|'));
+  tb.innerHTML=purList.slice(0,purLim).map(function(p){
     var costUnit=p.quantity>0?(parseFloat(p.total_amount||0)/p.quantity):0;
-    var jaNoEstoque=inventory.some(function(i){return i.purchase_id===p.id;});
-    var pExtrasBadge=p.extras?'<span style="font-size:10px;background:#F3E8FF;color:#6B21A8;padding:1px 6px;border-radius:10px;font-weight:600;margin-left:4px">'+p.extras+'</span>':''; var purImg=p.image_url?'<img src="'+p.image_url+'" class="inv-img" style="cursor:zoom-in" onclick="openLightbox(event,\''+p.image_url+'\')" onerror="this.style.display=\'none\'">':'<div class="inv-img-placeholder"><i class="ti ti-photo-off"></i></div>'; return '<tr><td>'+orderCell('purchase',p.order_no)+'</td><td>'+purImg+'</td><td style="font-weight:600">'+p.description+pExtrasBadge+'</td><td>'+typeBadge(p.product_type)+'</td><td>'+langBadge(p.language)+'</td><td>'+condBadge(p.condition)+'</td><td style="text-align:center">'+p.quantity+'</td><td>'+(p.supplier||'-')+'</td><td style="font-weight:600;color:var(--amber-dark)" title="Carta: '+fmt(p.total_amount)+' + Frete: '+fmt(p.shipping_cost||0)+'">'+fmt(parseFloat(p.total_amount||0)+parseFloat(p.shipping_cost||0))+'</td>'+'<td><span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:'+(p.status==='Pendente'?'#FFF3E0':p.status==='Cancelado'?'#FFEBEE':'#EAF3DE')+';color:'+(p.status==='Pendente'?'#E65100':p.status==='Cancelado'?'#B71C1C':'#27500A')+'">'+(p.status||'Recebido')+'</span></td>'+'<td>'+p.purchase_date+'</td><td><div class="actions-cell">'+(p.status==='Pendente'&&!jaNoEstoque?'<button class="btn-small" style="color:#0C447C;border-color:#6FA8DC" onclick="marcarACaminho(\''+p.id+'\')" title="Marcar como A Caminho - ja pago, aguardando chegada"><i class="ti ti-truck-delivery"></i></button>':'')+(p.status==='Pendente'?'<button class="btn-success" onclick="efetivarCompra(\''+p.id+'\')" title="Efetivar - marcar como recebido e adicionar ao estoque"><i class="ti ti-check"></i></button>':'')+'<button class="btn-small" onclick="editPurchase(\''+p.id+'\')" title="Editar"><i class="ti ti-edit"></i></button>'+(p.quantity>1&&p.status!=='Cancelado'?'<button class="btn-small" onclick="openSplitPurchase(\''+p.id+'\')" title="Dividir compra (ex: parte veio em condicao/idioma diferente)"><i class="ti ti-arrows-split"></i></button>':'')+'<button class="btn-small" onclick="duplicatePurchase(\''+p.id+'\')" title="Duplicar"><i class="ti ti-copy"></i></button><button class="btn-danger" onclick="deletePurchase(\''+p.id+'\')"><i class="ti ti-trash"></i></button></div></td></tr>';
-  }).join('');
+    var jaNoEstoque=!!invByPurchase(p.id);
+    var pExtrasBadge=p.extras?'<span style="font-size:10px;background:#F3E8FF;color:#6B21A8;padding:1px 6px;border-radius:10px;font-weight:600;margin-left:4px">'+p.extras+'</span>':''; var purImg=p.image_url?'<img src="'+p.image_url+'" loading="lazy" decoding="async" class="inv-img" style="cursor:zoom-in" onclick="openLightbox(event,\''+p.image_url+'\')" onerror="this.style.display=\'none\'">':'<div class="inv-img-placeholder"><i class="ti ti-photo-off"></i></div>'; return '<tr><td>'+orderCell('purchase',p.order_no)+'</td><td>'+purImg+'</td><td style="font-weight:600">'+p.description+pExtrasBadge+'</td><td>'+typeBadge(p.product_type)+'</td><td>'+langBadge(p.language)+'</td><td>'+condBadge(p.condition)+'</td><td style="text-align:center">'+p.quantity+'</td><td>'+(p.supplier||'-')+'</td><td style="font-weight:600;color:var(--amber-dark)" title="Carta: '+fmt(p.total_amount)+' + Frete: '+fmt(p.shipping_cost||0)+'">'+fmt(parseFloat(p.total_amount||0)+parseFloat(p.shipping_cost||0))+'</td>'+'<td><span style="font-size:11px;font-weight:600;padding:2px 8px;border-radius:10px;background:'+(p.status==='Pendente'?'#FFF3E0':p.status==='Cancelado'?'#FFEBEE':'#EAF3DE')+';color:'+(p.status==='Pendente'?'#E65100':p.status==='Cancelado'?'#B71C1C':'#27500A')+'">'+(p.status||'Recebido')+'</span></td>'+'<td>'+p.purchase_date+'</td><td><div class="actions-cell">'+(p.status==='Pendente'&&!jaNoEstoque?'<button class="btn-small" style="color:#0C447C;border-color:#6FA8DC" onclick="marcarACaminho(\''+p.id+'\')" title="Marcar como A Caminho - ja pago, aguardando chegada"><i class="ti ti-truck-delivery"></i></button>':'')+(p.status==='Pendente'?'<button class="btn-success" onclick="efetivarCompra(\''+p.id+'\')" title="Efetivar - marcar como recebido e adicionar ao estoque"><i class="ti ti-check"></i></button>':'')+'<button class="btn-small" onclick="editPurchase(\''+p.id+'\')" title="Editar"><i class="ti ti-edit"></i></button>'+(p.quantity>1&&p.status!=='Cancelado'?'<button class="btn-small" onclick="openSplitPurchase(\''+p.id+'\')" title="Dividir compra (ex: parte veio em condicao/idioma diferente)"><i class="ti ti-arrows-split"></i></button>':'')+'<button class="btn-small" onclick="duplicatePurchase(\''+p.id+'\')" title="Duplicar"><i class="ti ti-copy"></i></button><button class="btn-danger" onclick="deletePurchase(\''+p.id+'\')"><i class="ti ti-trash"></i></button></div></td></tr>';
+  }).join('')+moreRow('pur',Math.min(purLim,purList.length),purList.length,12,'renderPurchases');
 }
 
 function efetivarCompra(id){
@@ -4629,6 +4635,7 @@ async function saveMpPurchases(){
 }
 
 function renderInventory(){
+  idxReset();
   var nameF=(document.getElementById('filterInvName').value||'').toLowerCase();
   // Filtros de multipla escolha (msVals devolve array; vazio = todos)
   var typeF=msVals('filterInvType');
@@ -4678,16 +4685,14 @@ function renderInventory(){
   if(invSortField){filtered.sort(function(a,b){var va=a[invSortField]||'';var vb=b[invSortField]||'';if(typeof va==='number'||typeof vb==='number'){va=parseFloat(va)||0;vb=parseFloat(vb)||0;}else{va=String(va).toLowerCase();vb=String(vb).toLowerCase();}return invSortAsc?(va>vb?1:-1):(va<vb?1:-1);});}
   var tb=document.getElementById('inventoryTable');
   updateInvSummary(baseFiltered);
-  if(!filtered.length){tb.innerHTML='<tr><td colspan="19"><div class="empty-state"><i class="ti ti-package"></i>Nenhum item encontrado</div></td></tr>';updateBulkInvBar();return;}
-  tb.innerHTML=filtered.map(function(inv){
+  LIST_ROWS.inv=filtered;
+  if(!filtered.length){tb.innerHTML='<tr><td colspan="17"><div class="empty-state"><i class="ti ti-package"></i>Nenhum item encontrado</div></td></tr>';updateBulkInvBar();return;}
+  var invLim=listLimit('inv',[nameF,typeF,langF,condF,statusF,supplierF,setF,catF,ordF,hideZeroStock,invSortField,invSortAsc].join('|'));
+  tb.innerHTML=filtered.slice(0,invLim).map(function(inv){
     var avail=inv.quantity_available||0;
     var qtyClass=avail===0?'zero':avail<=2?'low':'';
     var mg=inv.sale_price>0?((inv.sale_price-inv.cost_price)/inv.sale_price*100).toFixed(0)+'%':'-';
     var mgColor=inv.sale_price>inv.cost_price?'var(--success)':'var(--danger)';
-    var prod=inv.product_id?products.filter(function(p){return p.id===inv.product_id;})[0]:null;
-    var marketPriceCell=inv.market_price!=null&&inv.market_price!==''
-      ?'<span title="Ultima venda na Liga'+(inv.market_last_sale_date?' em '+mpFmtDate(inv.market_last_sale_date):'')+(inv.market_note?' - '+mpEsc(inv.market_note):'')+'">'+fmt(inv.market_price)+'</span>'
-      :(prod&&prod.market_price?fmt(prod.market_price):'<span style="color:var(--text3)">-</span>');
     var lowOther='';var lm=inv.market_lowest_by_lang;
     if(lm){lowOther=Object.keys(lm).filter(function(l){return l!==inv.language&&lm[l][inv.condition]&&lm[l][inv.condition][0]!=null;}).map(function(l){return '\n'+(MP_LANG_LABEL[l]||l)+' '+inv.condition+': '+fmt(lm[l][inv.condition][0])+' ('+lm[l][inv.condition][1]+')';}).join('');}
     var lowDif=(inv.market_lowest_price>0&&inv.sale_price>0)?(inv.sale_price/inv.market_lowest_price-1)*100:null;
@@ -4695,7 +4700,6 @@ function renderInventory(){
       ?'<span title="Menor anuncio na Liga: '+(inv.market_lowest_count||0)+' oferta(s) '+mpEsc((inv.condition||'')+' '+(inv.language||''))+(inv.market_lowest_at?' em '+new Date(inv.market_lowest_at).toLocaleString('pt-BR'):'')+mpEsc(lowOther)+'">'+fmt(inv.market_lowest_price)+'</span>'
         +(lowDif==null?'':'<br><span style="font-size:11px;font-weight:600;color:'+(lowDif>0?'var(--danger)':'var(--success)')+'">'+(lowDif>0?'+':'')+lowDif.toFixed(0)+'%</span>')
       :(inv.market_lowest_at?(inv.market_lowest_count>0?'<span style="color:var(--text3)" title="'+inv.market_lowest_count+' oferta(s) nessa condicao e idioma, mas o preco da mais barata nao foi lido">nao lido</span>':'<span style="color:var(--text3)" title="Sem oferta nessa condicao e idioma">sem oferta</span>'):'<span style="color:var(--text3)">-</span>');
-    var marketQtyCell=inv.market_sold_qty!=null?inv.market_sold_qty:'<span style="color:var(--text3)">-</span>';
     var extrasBadge=inv.extras?'<span style="font-size:10px;background:#F3E8FF;color:#6B21A8;padding:1px 6px;border-radius:10px;font-weight:600;margin-left:4px">'+inv.extras+'</span>':''; var invLiga=invLigaUrl(inv); var ligaLink=invLiga?'<a href="'+invLiga+'" target="_blank" style="font-size:11px;color:var(--blue);margin-left:4px" title="'+(inv.liga_url?'Ver na Liga Pokemon':'Buscar na Liga Pokemon')+'"><i class="ti ti-external-link"></i></a>':''; var statusClass=inv.status==='Reservado'?'badge-mp':inv.status==='Em estoque'?'badge-nosale':inv.status==='A Caminho'?'badge-lp':isCollectionStatus(inv.status)?'badge-jp':inv.status==='Comodato'?'badge-comodato':'badge-nm';
     var statusLabel=inv.status||'A venda';
     return '<tr>'
@@ -4712,9 +4716,7 @@ function renderInventory(){
       +'<td>'+fmt(inv.cost_price)+'</td>'
       +'<td style="font-weight:600">'+(inv.sale_price>0?fmt(inv.sale_price):'<span style="color:var(--text3)">Nao definido</span>')+'</td>'
       +'<td style="color:'+mgColor+'">'+mg+'</td>'
-      +'<td style="color:var(--text2)">'+marketPriceCell+'</td>'
       +'<td style="color:var(--text2)">'+lowCell+'</td>'
-      +'<td style="color:var(--text2)">'+marketQtyCell+'</td>'
       +'<td style="white-space:nowrap">'+invReceivedCell(inv)+'</td>'
       +'<td><span class="badge '+statusClass+'">'+statusLabel+'</span></td>'
       +'<td><div class="actions-cell">'
@@ -4725,7 +4727,7 @@ function renderInventory(){
       +((!inv.product_type||inv.product_type==='Carta Avulsa')&&invLiga?'<button class="btn-small" onclick="mpOpenLowest(\''+inv.id+'\')" title="Menor na Liga: abre a carta na Liga; clique no favorito Atualizar ZeraoraTCG para destacar a menor oferta na sua condicao"><i class="ti ti-zoom-money"></i></button>':'')
       +'</div></td>'
       +'</tr>';
-  }).join('');
+  }).join('')+moreRow('inv',Math.min(invLim,filtered.length),filtered.length,17,'renderInventory');
 }
 // Data de recebimento: "dd/mm/aa" + dias desde que chegou (base do aging)
 function invReceivedCell(inv){
@@ -4744,6 +4746,7 @@ function invReceivedCell(inv){
 }
 
 function renderSales(){
+  idxReset();
   var nameF=(document.getElementById('filterSaleName').value||'').toLowerCase();
   var monthF=document.getElementById('filterSaleMonth').value;
   var platF=document.getElementById('filterPlatform').value;
@@ -4767,23 +4770,25 @@ function renderSales(){
     return salSortAsc?(va>vb?1:-1):(va<vb?1:-1);
   });}
   var tb=document.getElementById('salesTable');
+  LIST_ROWS.sale=filtered;
   if(!filtered.length){tb.innerHTML='<tr><td colspan="15"><div class="empty-state"><i class="ti ti-receipt-off"></i>Nenhuma venda encontrada</div></td></tr>';updateBulkSalesBar();return;}
-  tb.innerHTML=filtered.map(function(s){
+  var saleLim=listLimit('sale',[nameF,monthF,platF,document.getElementById('filterSaleOrder').value,salSortField,salSortAsc].join('|'));
+  tb.innerHTML=filtered.slice(0,saleLim).map(function(s){
     var ts=parseFloat(s.sale_price||0)*s.quantity;
     var tc=parseFloat(s.cost_price||0)*s.quantity;
     var p=ts-tc;
     var mg=ts>0?((p/ts)*100).toFixed(0)+'%':'-';
     // Image: check product_id first, then inventory, then purchases
-    var prodItem=s.product_id?products.filter(function(pr){return pr.id===s.product_id&&pr.image_url;})[0]:null;
-    if(!prodItem){prodItem=products.filter(function(pr){return pr.name&&s.card_name&&pr.name.toLowerCase()===s.card_name.toLowerCase()&&pr.image_url;})[0];}
-    var invItem=!prodItem?inventory.filter(function(ii){return ii.id===s.inventory_id&&ii.image_url;})[0]:null;
+    var prodItem=prodById(s.product_id);if(prodItem&&!prodItem.image_url)prodItem=null;
+    if(!prodItem)prodItem=prodByNameImg(s.card_name);
+    var invItem=!prodItem?invById(s.inventory_id):null;if(invItem&&!invItem.image_url)invItem=null;
     var imgUrl=(prodItem&&prodItem.image_url)||(invItem&&invItem.image_url)||'';
-    var imgHtml=imgUrl?'<img src="'+imgUrl+'" class="inv-img" style="cursor:zoom-in" onclick="openLightbox(event,\''+imgUrl+'\')">'    :'<div class="inv-img-placeholder"><i class="ti ti-photo-off"></i></div>';
+    var imgHtml=imgUrl?'<img src="'+imgUrl+'" loading="lazy" decoding="async" class="inv-img" style="cursor:zoom-in" onclick="openLightbox(event,\''+imgUrl+'\')">'    :'<div class="inv-img-placeholder"><i class="ti ti-photo-off"></i></div>';
     var paidBtn='<button onclick="toggleSaleField(\''+s.id+'\',\'paid\',' +(s.paid?'false':'true')+')" style="font-size:18px;background:none;border:none;cursor:pointer" title="'+(s.paid?'Pago':'Marcar pago')+'">'+(s.paid?'✅':'⬜')+'</button>';
     var delivBtn='<button onclick="toggleSaleField(\''+s.id+'\',\'delivered\',' +(s.delivered?'false':'true')+')" style="font-size:18px;background:none;border:none;cursor:pointer" title="'+(s.delivered?'Entregue':'Marcar entregue')+'">'+(s.delivered?'✅':'⬜')+'</button>';
     var selBox='<input type="checkbox" class="sale-select-box" value="'+s.id+'" '+(selectedSaleIds.has(s.id)?'checked':'')+' onchange="toggleSaleSelect(\''+s.id+'\',this.checked)">';
     return '<tr style="opacity:'+(s.delivered?'0.6':'1')+'"><td>'+selBox+'</td><td>'+orderCell('sale',s.order_no)+'</td><td>'+imgHtml+'</td><td style="font-weight:600">'+s.card_name+'</td><td>'+s.quantity+'</td><td>'+(s.platform||'-')+'</td><td>'+(s.buyer||'-')+'</td><td style="font-weight:600">'+fmt(ts)+'</td><td>'+fmt(tc)+'</td>'+(s.is_trade?'<td style="color:var(--text3);font-weight:600" title="Troca: a carta sai pelo custo e o lucro só aparece quando a carta recebida for vendida">troca</td><td style="color:var(--text3)">-</td>':'<td class="'+(p>=0?'profit-pos':'profit-neg')+'" style="font-weight:600">'+fmt(p)+'</td><td style="color:'+(p>=0?'var(--success)':'var(--danger)')+'">'+mg+'</td>')+'<td>'+s.sale_date+'</td><td style="text-align:center">'+paidBtn+'</td><td style="text-align:center">'+delivBtn+'</td><td><div class="actions-cell"><button class="btn-small" onclick="editSale(\''+s.id+'\')" title="Editar"><i class="ti ti-edit"></i></button><button class="btn-danger" onclick="deleteSale(\''+s.id+'\')" title="Excluir"><i class="ti ti-trash"></i></button></div></td></tr>';
-  }).join('');
+  }).join('')+moreRow('sale',Math.min(saleLim,filtered.length),filtered.length,15,'renderSales');
   updateBulkSalesBar();
 }
 
@@ -5908,11 +5913,8 @@ function toggleSaleSelect(id,checked){
 }
 
 function toggleSelectAllSales(checkbox){
-  var boxes=document.querySelectorAll('.sale-select-box');
-  boxes.forEach(function(b){
-    b.checked=checkbox.checked;
-    if(checkbox.checked)selectedSaleIds.add(b.value);else selectedSaleIds.delete(b.value);
-  });
+  (LIST_ROWS.sale||[]).forEach(function(s){if(checkbox.checked)selectedSaleIds.add(s.id);else selectedSaleIds.delete(s.id);});
+  document.querySelectorAll('.sale-select-box').forEach(function(b){b.checked=checkbox.checked;});
   updateBulkSalesBar();
 }
 
@@ -5931,11 +5933,11 @@ function updateBulkSalesBar(){
   bar.style.display=count>0?'flex':'none';
   var countEl=document.getElementById('bulkSalesCount');
   if(countEl)countEl.textContent=count;
-  var boxes=document.querySelectorAll('.sale-select-box');
+  var total=(LIST_ROWS.sale||[]).length;
   var selAll=document.getElementById('selectAllSales');
   if(selAll){
-    selAll.checked=boxes.length>0&&count===boxes.length;
-    selAll.indeterminate=count>0&&count<boxes.length;
+    selAll.checked=total>0&&count>=total;
+    selAll.indeterminate=count>0&&count<total;
   }
 }
 
@@ -6014,11 +6016,8 @@ function toggleInvSelect(id,checked){
 }
 
 function toggleSelectAllInv(checkbox){
-  var boxes=document.querySelectorAll('.inv-select-box');
-  boxes.forEach(function(b){
-    b.checked=checkbox.checked;
-    if(checkbox.checked)selectedInvIds.add(b.value);else selectedInvIds.delete(b.value);
-  });
+  (LIST_ROWS.inv||[]).forEach(function(i){if(checkbox.checked)selectedInvIds.add(i.id);else selectedInvIds.delete(i.id);});
+  document.querySelectorAll('.inv-select-box').forEach(function(b){b.checked=checkbox.checked;});
   updateBulkInvBar();
 }
 
@@ -6037,11 +6036,11 @@ function updateBulkInvBar(){
   bar.style.display=count>0?'flex':'none';
   var countEl=document.getElementById('bulkInvCount');
   if(countEl)countEl.textContent=count;
-  var boxes=document.querySelectorAll('.inv-select-box');
+  var total=(LIST_ROWS.inv||[]).length;
   var selAll=document.getElementById('selectAllInv');
   if(selAll){
-    selAll.checked=boxes.length>0&&count===boxes.length;
-    selAll.indeterminate=count>0&&count<boxes.length;
+    selAll.checked=total>0&&count>=total;
+    selAll.indeterminate=count>0&&count<total;
   }
 }
 
@@ -6220,10 +6219,10 @@ function copyBinderText(){
 function invLigaUrl(inv){
   if(!inv)return '';
   if(inv.liga_url)return inv.liga_url;
-  var prod=inv.product_id?products.filter(function(p){return p.id===inv.product_id;})[0]:null;
-  if(!prod&&inv.name)prod=products.filter(function(p){return p.name&&p.name.toLowerCase()===inv.name.toLowerCase()&&p.liga_url;})[0];
+  var prod=prodById(inv.product_id);
+  if(!prod&&inv.name)prod=prodByNameLiga(inv.name);
   if(prod&&prod.liga_url)return prod.liga_url;
-  var pur=inv.purchase_id?purchases.filter(function(p){return p.id===inv.purchase_id;})[0]:null;
+  var pur=purById(inv.purchase_id);
   if(pur&&pur.liga_url)return pur.liga_url;
   if(inv.product_type&&inv.product_type!=='Carta Avulsa')return '';
   return inv.name?'https://www.ligapokemon.com.br/?view=cards/search&card='+encodeURIComponent(inv.name):'';
@@ -6232,33 +6231,32 @@ function invLigaUrl(inv){
 // Fornecedor de origem do item: pela compra vinculada (cadastro do fornecedor, senao o nome gravado na compra)
 function invSupplierName(inv){
   if(!inv||!inv.purchase_id)return '';
-  var pur=purchases.filter(function(p){return p.id===inv.purchase_id;})[0];
+  var pur=purById(inv.purchase_id);
   if(!pur)return '';
-  var sup=pur.supplier_id?suppliers.filter(function(x){return x.id===pur.supplier_id;})[0]:null;
+  var sup=supById(pur.supplier_id);
   return (sup&&sup.name)||pur.supplier||'';
 }
 
 function exportInventory(){
-  var rows=[['ID','Nome','Tipo','Set','Idioma','Condicao','Extras','Qtd Total','Qtd Disponivel','Custo Unit.','Preco Venda','Margem','Preco Mercado','Status','Fornecedor','Link Liga Pokemon','Vendas 12m','Data Ultima Venda Liga','Categoria','Recebido em','Custo Total (disp.)','Valor Venda Total (disp.)']];
+  var rows=[['ID','Nome','Tipo','Set','Idioma','Condicao','Extras','Qtd Total','Qtd Disponivel','Custo Unit.','Preco Venda','Margem','Menor Liga','Status','Fornecedor','Link Liga Pokemon','Menor Liga atualizado em','Categoria','Recebido em','Custo Total (disp.)','Valor Venda Total (disp.)']];
   inventory.forEach(function(i){
     var qd=i.quantity_available||0;
     var custoTot=((parseFloat(i.cost_price)||0)*qd).toFixed(2);
     var vendaTot=((i.sale_price>0?parseFloat(i.sale_price):(parseFloat(i.cost_price)||0))*qd).toFixed(2);
     var mg=i.sale_price>0?((i.sale_price-i.cost_price)/i.sale_price*100).toFixed(1)+'%':'-';
-    var prod=i.product_id?products.filter(function(p){return p.id===i.product_id;})[0]:null;
-    var mkt=i.market_price!=null?i.market_price:(prod&&prod.market_price?prod.market_price:'');
+    var mkt=i.market_lowest_price!=null?i.market_lowest_price:'';
     var forn=invSupplierName(i);
-    rows.push([i.id,i.name,i.product_type||'',i.set_name||'',i.language,condText(i),i.extras||'',i.quantity_total,i.quantity_available,i.cost_price,i.sale_price,mg,mkt,i.status||'A venda',forn,invLigaUrl(i),i.market_sold_qty!=null?i.market_sold_qty:'',i.market_last_sale_date||'',i.card_category||'',i.received_at||'',custoTot,vendaTot]);
+    rows.push([i.id,i.name,i.product_type||'',i.set_name||'',i.language,condText(i),i.extras||'',i.quantity_total,i.quantity_available,i.cost_price,i.sale_price,mg,mkt,i.status||'A venda',forn,invLigaUrl(i),i.market_lowest_at?String(i.market_lowest_at).slice(0,10):'',i.card_category||'',i.received_at||'',custoTot,vendaTot]);
   });
   exportCSV(rows,'estoque_zeraora.csv');
 }
 
-// ===== PRECOS DE MERCADO: ultimas vendas na Liga Pokemon =====
+// ===== MENOR PRECO DA LIGA POKEMON =====
 // Fluxo: o site abre a Liga em outra aba -> o usuario clica no favorito "Atualizar ZeraoraTCG" ->
-// o favorito pede a lista ao site, consulta o historico de vendas de cada carta (logado, devagar)
-// e devolve os resultados -> o site grava como propostas -> o usuario aprova o que quiser.
+// o favorito pede a lista ao site, le as ofertas da pagina de cada carta (sem login e sem limite de consultas),
+// decifra os precos e devolve -> o site grava direto no estoque (market_lowest_*).
 var LIGA_ORIGIN_RE=/^https:\/\/(www\.)?ligapokemon\.com\.br$/;
-var mpRenderT=null,mpJob=null,mpRunning=false,mpReceived=0,mpProposals=[],mpSelected=new Set(),mpNight=false,mpNightStats=null;
+var mpRenderT=null,mpJob=null,mpReceived=0,mpStats=null;
 
 // Codigo do favorito. Roda DENTRO da pagina da Liga. Precisa ser autocontido (vira um link javascript:).
 function zrLigaBookmarklet(){
@@ -6306,42 +6304,39 @@ function zrLigaBookmarklet(){
   function finish(msg){
     try{localStorage.setItem('zr_results',JSON.stringify(results));}catch(e){}
     say(msg+'<br><button id="zrCopy" style="margin-top:8px;padding:4px 10px;border-radius:6px;border:0;cursor:pointer">Copiar resultados</button>');
-    document.getElementById('zrCopy').onclick=function(){navigator.clipboard.writeText(JSON.stringify(results)).then(function(){say('Resultados copiados. Cole na tela Precos de mercado do ZeraoraTCG.');});};
+    document.getElementById('zrCopy').onclick=function(){navigator.clipboard.writeText(JSON.stringify(results)).then(function(){say('Resultados copiados. Cole na tela Menor preco da Liga do ZeraoraTCG.');});};
     window.__zrRun=false;
   }
   if(!op||op.closed){
     var prev=null;try{prev=localStorage.getItem('zr_results');}catch(e){}
     if(prev){results=JSON.parse(prev);finish('Esta aba nao foi aberta pelo ZeraoraTCG.<br>Ultimos resultados salvos: '+results.length+' cartas.');}
-    else say('Abra a Liga pelo botao <b>Iniciar atualizacao</b> do ZeraoraTCG e clique neste favorito de novo.');
+    else say('Abra a Liga pelo botao <b>Atualizar menor da Liga</b> do ZeraoraTCG e clique neste favorito de novo.');
     return;
   }
-  async function get(u,isJson){
+  async function get(u){
     for(var a=0;a<3;a++){
       try{
         var r=await fetch(u,{credentials:'include'});var t=await r.text();
-        if((isJson&&t.charAt(0)!=='{')||(!isJson&&t.length<20000)){await sleep(10000);continue;}
+        if(t.length<20000){await sleep(10000);continue;}
         await sleep(1200);return t;
       }catch(e){await sleep(5000);}
     }
     return null;
   }
-  function exOk(want,got){got=got||'';if(/promo/i.test(want))return /Promo/.test(got);if(/reverse/i.test(want))return /Reverse/.test(got);if(/foil|holo/i.test(want))return /(^|, )Foil/.test(got)&&!/Reverse/.test(got);return !/Reverse|Promo/.test(got);}
-  function langOk(want,got){got=String(got||'').toUpperCase();want=String(want||'').toUpperCase();if(want==='PT-BR'||want==='PT')return got==='PT'||got==='PTEN';if(want==='CH')return /^(TW|TK|CH|ZH|CN)/.test(got);return got===want;}
-  async function run(items,origin,night){
+  async function run(items,origin){
     window.__zrRun=true;
-    // Modo noite: mantem a tela/PC acordados enquanto a aba da Liga estiver na frente
+    // mantem a tela/PC acordados enquanto a aba da Liga estiver na frente
     var keepAwake=function(){try{if(navigator.wakeLock&&document.visibilityState==='visible')navigator.wakeLock.request('screen').catch(function(){});}catch(e){}};
-    if(night){keepAwake();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')keepAwake();});}
-    var pageCache={},salesCache={},blockedUntil=0,pending=[],nSales=0,nLow=0,nDiag=0;
+    keepAwake();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')keepAwake();});
+    var pageCache={},nLow=0;
     var LC={1:'DE',2:'EN',3:'ES',4:'FR',5:'IT',6:'JP',7:'KO',8:'PT-BR',10:'CH',11:'PT/EN',12:'CH'};
     var QC={1:'M',2:'NM',3:'SP',4:'MP',5:'HP',6:'D'};
-    var LM={'PT-BR':[8,11],'PT':[8,11],'EN':[2],'JP':[6],'CH':[10,12],'FR':[4],'ES':[3],'DE':[1],'IT':[5],'KO':[7]};
-    var hhmm=function(t){var d=new Date(t);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);};
-    var newRes=function(it){return {inventory_id:it.id,last_price:null,last_sale_date:null,sold_12m:null,recent_qty:null,recent_avg:null,note:'',lowest_price:null,lowest_count:null,lowest_by_lang:null,lowest_note:'',has_lowest:false,sales_checked:false};};
+    var LM={'PT-BR':[8,11],'PT':[8,11],'EN':[2],'JP':[6],'CH':[10,12],'FR':[4],'ES':[3],'DE':[1],'IT':[5],'KO':[7],'KR':[7]};
+    var newRes=function(it){return {inventory_id:it.id,lowest_price:null,lowest_count:null,lowest_by_lang:null,lowest_note:'',has_lowest:false};};
     var send=function(res){
       results.push(res);
       if(results.length%25===0){try{localStorage.setItem('zr_results',JSON.stringify(results));}catch(e){}}
-      try{if(!op.closed)op.postMessage({type:'zr-result',result:res,night:!!night},origin);}catch(e){}
+      try{if(!op.closed)op.postMessage({type:'zr-result',result:res},origin);}catch(e){}
     };
     // ---- Precos da Liga: na maioria das ofertas o preco vem como "pedacos" de uma imagem de digitos (precoCss).
     // Cada pedaco e uma classe CSS com background-position numa imagem (sprite) que muda a cada pagina.
@@ -6467,10 +6462,6 @@ function zrLigaBookmarklet(){
           saveG();
         }
         pageCache[url]=pg;
-        if(h&&nDiag<2){nDiag++;pg.diag=JSON.stringify({url:url,sprite:pgCss.sprite,cells:Object.keys(pgCss.css).length,pix:pixOk,
-          decoded:(stock||[]).filter(function(s){return s._v!=null;}).length,offers:(stock||[]).length,
-          sample:(stock||[]).slice(0,12).map(function(s){return [s.p,s.idioma,s.qualid,s.extras,s._v,s.precoCss||null];}),
-          prices:(eds||[]).map(function(e){return {teap:e.teap,id:e.id,num:e.num,price:e.price};})});}
       }
       return pageCache[url];
     }
@@ -6501,134 +6492,48 @@ function zrLigaBookmarklet(){
       }
       if(!sx.length)res.lowest_note=(res.lowest_note?res.lowest_note+'; ':'')+'Sem oferta com os mesmos extras; usei extras diferentes';
     }
-    function edition(it,pg,res){
-      if(!pg.eds){res.note='Link aponta para uma busca, nao para a carta';return null;}
-      var um=it.url.match(/[?&]num=([^&]+)/);var num=norm(um?decodeURIComponent(um[1]):it.num);
-      var c=pg.eds.filter(function(e){return norm(e.num)===num;});if(!c.length&&pg.eds.length===1)c=pg.eds;
-      if(!c.length){res.note='Edicao nao identificada pelo link';return null;}
-      if(c.length>1)res.note='Mais de uma edicao com esse numero, usei '+c[0].code;
-      return c[0];
-    }
-    // Ultima venda na mesma condicao/idioma/extras. Devolve 'limit' quando a Liga bloqueia por limite.
-    async function sales(it,e,res){
-      var cond=it.q===1?2:it.q,key=e.idcard+'|'+e.id+'|'+cond,d=salesCache[key];
-      if(!d){
-        if(Date.now()<blockedUntil)return 'limit';
-        var j=await get(location.origin+'/ajax/mp/marketplace.php?opc=latestsales&tcg=2&card_id='+e.idcard+'&card_ed='+e.id+'&card_num='+encodeURIComponent(e.num)+'&filter_set=&filter_cond='+cond+'&filter_extras=-1&filter_period=4&has_extras=0',true);
-        try{d=j?JSON.parse(j):null;}catch(x){d=null;}
-        if(d&&d.error&&/limite/i.test(d.message||'')){blockedUntil=Date.now()+20*60000;return 'limit';}
-        if(!d||d.error){res.note=(res.note?res.note+'; ':'')+(d&&d.message?d.message:'Sem resposta do historico de vendas');return 'ok';}
-        salesCache[key]=d;
-      }
-      var g=(d.graph&&d.graph.quantities)||[];res.sold_12m=g.reduce(function(a,b){return a+(b||0);},0);
-      var o=(d.orders||[]).filter(function(s){return !s.graded&&langOk(it.lang,s.lang);});
-      var ex=o.filter(function(s){return exOk(it.extras,s.extras);});
-      var use=ex.length?ex:o;
-      res.sales_checked=true;nSales++;
-      if(!use.length){res.note=(res.note?res.note+'; ':'')+'Sem vendas nessa condicao e idioma em 12 meses';}
-      else{
-        if(!ex.length)res.note=(res.note?res.note+'; ':'')+'Sem venda com os mesmos extras; usei a ultima com extras diferente';
-        res.last_price=use[0].price;res.last_sale_date=use[0].dtData;
-        var q=use.reduce(function(a,s){return a+s.quant;},0);
-        res.recent_qty=q;res.recent_avg=Math.round(use.reduce(function(a,s){return a+s.price*s.quant;},0)/q*100)/100;
-      }
-      return 'ok';
-    }
-    var tag=night?'<br><span style="opacity:.75">Menor da Liga: deixe esta aba aberta ate terminar.</span>':'';
-    // 1a passada: todas as cartas (menor anuncio sempre; ultima venda enquanto o limite deixar)
     for(var k=0;k<items.length;k++){
       var it=items[k],res=newRes(it);
-      say('Consultando '+(k+1)+' de '+items.length+'<br><span style="opacity:.75">'+String(it.name||'').replace(/</g,'&lt;')+'</span>'+(blockedUntil>Date.now()?'<br>Ultima venda pausada (limite da Liga); seguindo so com o menor anuncio.':'')+tag);
+      say('Consultando '+(k+1)+' de '+items.length+'<br><span style="opacity:.75">'+String(it.name||'').replace(/</g,'&lt;')+'</span><br><span style="opacity:.75">Deixe esta aba aberta ate terminar.</span>');
       try{
         var pg=await page(it.url);
-        if(!pg.ok){res.note='Liga nao respondeu';res.lowest_note='Liga nao respondeu';}
-        else{
-          lowest(it,pg,res);
-          if(pg.diag){res.debug=pg.diag;pg.diag=null;}
-          var e=night?null:edition(it,pg,res);
-          if(e&&await sales(it,e,res)==='limit'){
-            if(!night){
-              var left=items.length-k;
-              try{if(!op.closed)op.postMessage({type:'zr-limit',done:results.length,left:left},origin);}catch(x){}
-              finish('A Liga avisou o limite de consultas (200 a cada 4 horas).<br>Feitas: '+results.length+'. Ficaram '+left+' para a proxima rodada.');
-              return;
-            }
-            pending.push(it);
-          }
-        }
-      }catch(err){res.note='Erro: '+err.message;}
+        if(!pg.ok)res.lowest_note='Liga nao respondeu';
+        else lowest(it,pg,res);
+      }catch(err){res.lowest_note='Erro: '+err.message;}
       send(res);
     }
-    // 2a passada (modo noite): espera o limite liberar e busca a ultima venda das que ficaram
-    while(night&&pending.length){
-      if(Date.now()<blockedUntil){
-        say('Menor anuncio: '+nLow+' cartas prontas.<br>Ultima venda: '+nSales+' prontas, faltam '+pending.length+'.<br>Aguardando o limite da Liga liberar (proxima tentativa '+hhmm(blockedUntil)+').'+tag);
-        await sleep(Math.min(blockedUntil-Date.now(),60000)+500);continue;
-      }
-      var it2=pending[0],r2=newRes(it2);
-      say('Ultima venda: faltam '+pending.length+'<br><span style="opacity:.75">'+String(it2.name||'').replace(/</g,'&lt;')+'</span>'+tag);
-      try{
-        var e2=edition(it2,pageCache[it2.url]||{},r2);
-        if(e2&&await sales(it2,e2,r2)==='limit')continue;
-      }catch(err){r2.note='Erro: '+err.message;}
-      pending.shift();send(r2);
-    }
-    try{if(!op.closed)op.postMessage({type:'zr-done',count:results.length,night:!!night},origin);}catch(e){}
-    finish('Concluido: '+items.length+' cartas.'+(night?' Menor anuncio lido em '+nLow+'. Precos decifrados: '+stats.decoded+' de '+stats.offers+' ofertas'+(pixOk===true?' (leitura da imagem: sim)':pixOk===false?' (leitura da imagem: bloqueada)':'')+'.':'')+(op.closed?'<br>A aba do ZeraoraTCG foi fechada; copie os resultados e cole la.':(night?' Ja esta gravado no estoque.':' Revise no ZeraoraTCG.')));
+    try{if(!op.closed)op.postMessage({type:'zr-done',count:results.length},origin);}catch(e){}
+    finish('Concluido: '+items.length+' cartas. Precos decifrados: '+stats.decoded+' de '+stats.offers+' ofertas.'+(op.closed?'<br>A aba do ZeraoraTCG foi fechada; copie os resultados e cole la.':' Ja esta gravado no estoque.'));
   }
   say('Aguardando a lista de cartas do ZeraoraTCG...');
   window.addEventListener('message',function(ev){
     if(ev.source!==op||!ev.data||ev.data.type!=='zr-job'||window.__zrRun)return;
-    run(ev.data.items,ev.origin,!!ev.data.night);
+    run(ev.data.items,ev.origin);
   });
   op.postMessage({type:'zr-ready'},'*');
 }
 
 function mpEsc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
-function mpFmtDate(d){if(!d)return '';var p=String(d).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:d;}
 function mpSetStatus(t){var el=document.getElementById('mpStatus');if(el)el.textContent=t;}
+var MP_LANG_LABEL={'PT-BR':'Português','PT/EN':'Português/Inglês','EN':'Inglês','JP':'Japonês','CH':'Chinês','KO':'Coreano','FR':'Francês','ES':'Espanhol','DE':'Alemão','IT':'Italiano'};
 
 function openMarketModal(){
   document.getElementById('mpBookmarklet').href='javascript:'+encodeURIComponent('('+zrLigaBookmarklet.toString()+')();void 0');
   openModal('marketModal');
-  loadMarketProposals();
 }
 
-// A Liga permite 200 consultas ao historico de vendas a cada 4 horas por conta. Deixamos folga.
-var MP_MAX_PER_RUN=190;
-
-// Todas as cartas disponiveis que podem ser consultadas, da que esta ha mais tempo sem atualizar
-// para a mais recente (empate: maior preco de venda primeiro). Ignora as que ja tem proposta pendente.
-function mpEligible(ignorePending){
-  var pending=new Set(ignorePending?[]:mpProposals.map(function(p){return p.inventory_id;}));
-  return inventory.filter(function(i){
-    return (i.quantity_available||0)>0&&(!i.product_type||i.product_type==='Carta Avulsa')&&!pending.has(i.id);
-  }).sort(function(a,b){
-    var da=a.market_updated_at||'',db=b.market_updated_at||'';
-    if(da!==db)return da<db?-1:1;
-    return (parseFloat(b.sale_price)||0)-(parseFloat(a.sale_price)||0);
-  });
-}
-
-// Monta a lista da rodada (no maximo MP_MAX_PER_RUN cartas)
-function mpBuildJob(limit,all){
+// Cartas (avulsas, com quantidade) com link da Liga, das que estao ha mais tempo sem atualizar
+function mpBuildJob(top){
   var Q={'M':1,'NM':2,'SP':3,'MP':4,'HP':5,'D':6};
-  var el=mpEligible(!!all).filter(function(i){return invLigaUrl(i);});
-  if(limit){
-    // Teste: alterna entre combinacoes idioma+condicao para cobrir o maximo de casos
-    var groups={},keys=[];
-    el.forEach(function(i){var k=(i.language||'')+'|'+(i.condition||'');if(!groups[k]){groups[k]=[];keys.push(k);}groups[k].push(i);});
-    var pick=[];
-    for(var r=0;pick.length<limit&&keys.some(function(k){return groups[k].length>r;});r++){
-      keys.forEach(function(k){if(pick.length<limit&&groups[k][r])pick.push(groups[k][r]);});
-    }
-    el=pick;
-  }
+  var el=inventory.filter(function(i){return (i.quantity_available||0)>0&&(!i.product_type||i.product_type==='Carta Avulsa')&&invLigaUrl(i);});
+  if(top)el.sort(function(a,b){return (parseFloat(b.sale_price)||0)-(parseFloat(a.sale_price)||0);});
+  else el.sort(function(a,b){var da=a.market_lowest_at||'',db=b.market_lowest_at||'';return da<db?-1:da>db?1:0;});
+  if(top)el=el.slice(0,top);
   return el.map(function(i){
     var mm=(i.name||'').match(/\(([^()\/]+)\/[^()]*\)/g);
     var num=mm?mm[mm.length-1].replace(/^\(/,'').replace(/\/.*$/,''):'';
     return {id:i.id,name:i.name,url:invLigaUrl(i),num:num,q:Q[i.condition]||2,lang:i.language||'PT-BR',extras:i.extras||''};
-  }).filter(function(x){return x.url;}).slice(0,all?100000:MP_MAX_PER_RUN);
+  });
 }
 
 // Atalho "Menor na Liga": abre a carta na Liga com a condicao/idioma/extras no endereco (#zr=...).
@@ -6647,64 +6552,30 @@ function mpOpenLowest(id){
   }
 }
 
-// Modo noite: todas as cartas (inclusive colecoes), grava direto no estoque, espera o limite da Liga sozinho
-async function mpStartNight(top){
-  if(MP_LOWEST_DIAG)top=3;
-  var items=mpBuildJob(0,true);
-  if(top){
-    // Teste: as N cartas de maior preco de venda
-    var price={};inventory.forEach(function(i){price[i.id]=parseFloat(i.sale_price)||0;});
-    items=items.slice().sort(function(a,b){return price[b.id]-price[a.id];}).slice(0,top);
-  }
+async function mpStart(top){
+  var items=mpBuildJob(top);
   if(!items.length){showToast('Nenhuma carta disponivel com link da Liga','error');return;}
   var pages=new Set(items.map(function(i){return i.url;})).size;
-  if(MP_LOWEST_DIAG){if(!confirm('Diagnostico rapido: vou ler 3 cartas na Liga (uns 10 segundos) so para descobrir onde fica o preco. Nao mexe no estoque. Continuar?'))return;}
-  else if(!confirm('Buscar o menor anuncio da Liga para '+items.length+' cartas ('+pages+' paginas)?\n\n'
+  if(!confirm('Buscar o menor anuncio da Liga para '+items.length+' cartas ('+pages+' paginas)?\n\n'
     +'- Mesma condicao, idioma e extras de cada carta, mais o quadro por idioma e condicao.\n'
-    +'- Nao usa o historico de vendas, entao nao tem o limite de 200 da Liga.\n'
-    +'- Leva cerca de '+Math.ceil(pages*2.5/60)+' min e grava direto no estoque (sem aprovacao).\n\n'
+    +'- Leva cerca de '+Math.max(1,Math.ceil(pages*2.5/60))+' min e grava direto no estoque.\n\n'
     +'Depois de clicar no favorito, deixe as duas abas abertas ate terminar.'))return;
-  mpJob=items;mpRunning=true;mpReceived=0;mpNight=true;mpNightStats={low:0,sales:0,err:0};
+  mpJob=items;mpReceived=0;mpStats={ok:0,err:0};
   var w=window.open('https://www.ligapokemon.com.br/','zrLiga');
   if(!w){showToast('O navegador bloqueou a nova aba. Permita pop-ups para este site.','error');return;}
-  mpSetStatus('Menor da Liga: Liga aberta em outra aba. Nela, clique no favorito "Atualizar ZeraoraTCG".');
+  mpSetStatus('Liga aberta em outra aba. Nela, clique no favorito "Atualizar ZeraoraTCG".');
 }
 
-// Diagnostico temporario: o campo 'p' das ofertas da Liga e a posicao, nao o preco.
-// Enquanto true, o teste grava so amostras (market_price_proposals.status='debug') e nao mexe no estoque.
-var MP_LOWEST_DIAG=false;
-// Grava um resultado direto no estoque (modo noite)
-async function mpApplyDirect(res){
-  if(res.debug){await sb.from('market_price_proposals').insert({user_id:currentUser.id,inventory_id:res.inventory_id,note:res.debug,status:'debug'});}
-  if(MP_LOWEST_DIAG)return;
-  var now=new Date().toISOString(),payload={};
-  if(res.has_lowest){Object.assign(payload,{market_lowest_price:res.lowest_price,market_lowest_count:res.lowest_count,market_lowest_by_lang:res.lowest_by_lang,market_lowest_at:now});mpNightStats.low++;}
-  if(res.sales_checked){
-    Object.assign(payload,{market_sold_qty:res.sold_12m,market_updated_at:now,market_note:res.note||null});
-    if(res.last_price!=null)Object.assign(payload,{market_price:res.last_price,market_last_sale_date:res.last_sale_date});
-    mpNightStats.sales++;
-  }
-  if(!Object.keys(payload).length)return;
-  var r=await sb.from('inventory').update(payload).eq('id',res.inventory_id);
-  if(r.error){mpNightStats.err++;return;}
-  var local=inventory.filter(function(i){return i.id===res.inventory_id;})[0];
-  if(local)Object.assign(local,payload);
-}
-
-async function mpStartRun(limit){
-  limit=typeof limit==='number'?limit:0;
-  var items=mpBuildJob(limit);
-  if(!items.length){showToast(mpProposals.length?'Todas as cartas ja tem proposta pendente. Revise-as antes de uma nova rodada.':'Nenhuma carta disponivel com link da Liga','error');return;}
-  var total=mpEligible().length;
-  var mins=Math.ceil(items.length*3/60);
-  var msg='Vou consultar '+items.length+' cartas na Liga (cerca de '+mins+' min).';
-  if(total>items.length)msg+='\n\nA Liga permite 200 consultas a cada 4 horas. Esta rodada pega as '+items.length+' que estao ha mais tempo sem atualizar; as outras '+(total-items.length)+' ficam para a proxima.';
-  msg+='\n\nAs propostas pendentes que voce ainda nao revisou continuam na lista. Continuar?';
-  if(!confirm(msg))return;
-  mpJob=items;mpRunning=true;mpReceived=0;mpNight=false;
-  var w=window.open('https://www.ligapokemon.com.br/','zrLiga');
-  if(!w){showToast('O navegador bloqueou a nova aba. Permita pop-ups para este site.','error');return;}
-  mpSetStatus('Liga aberta em outra aba. Nela, clique no favorito "Atualizar ZeraoraTCG". Mantenha esta aba aberta.');
+// Grava um resultado direto no estoque
+function mpApply(res){
+  if(!res||!res.inventory_id||!res.has_lowest)return Promise.resolve();
+  var pl={market_lowest_price:res.lowest_price,market_lowest_count:res.lowest_count,market_lowest_by_lang:res.lowest_by_lang,market_lowest_at:new Date().toISOString()};
+  return sb.from('inventory').update(pl).eq('id',res.inventory_id).then(function(r){
+    if(r.error){if(mpStats)mpStats.err++;return;}
+    if(mpStats)mpStats.ok++;
+    var l=inventory.filter(function(i){return i.id===res.inventory_id;})[0];
+    if(l){Object.assign(l,pl);clearTimeout(mpRenderT);mpRenderT=setTimeout(renderInventory,1500);}
+  });
 }
 
 window.addEventListener('message',function(ev){
@@ -6712,163 +6583,27 @@ window.addEventListener('message',function(ev){
   var d=ev.data||{};
   if(d.type==='zr-ready'){
     if(!currentUser)return;
-    if(!mpJob)mpJob=mpBuildJob();
-    mpRunning=true;
-    ev.source.postMessage({type:'zr-job',items:mpJob,night:mpNight},ev.origin);
+    if(!mpJob){mpJob=mpBuildJob();mpStats={ok:0,err:0};mpReceived=0;}
+    ev.source.postMessage({type:'zr-job',items:mpJob},ev.origin);
     mpSetStatus('Atualizacao iniciada: 0 de '+mpJob.length+'...');
   }else if(d.type==='zr-result'&&d.result){
-    mpReceived++;
-    if(d.night&&mpNightStats){
-      mpApplyDirect(d.result);
-      mpSetStatus('Menor da Liga: '+mpReceived+' de '+(mpJob?mpJob.length:'?')+' cartas'+(mpNightStats.err?' · '+mpNightStats.err+' erros':'')+'...');
-      if(mpReceived%50===0)renderInventory();
-      return;
-    }
-    mpSaveResults([d.result]);
-    mpSetStatus('Recebidas '+mpReceived+' de '+(mpJob?mpJob.length:'?')+'...');
+    mpReceived++;mpApply(d.result);
+    mpSetStatus('Menor da Liga: '+mpReceived+' de '+(mpJob?mpJob.length:'?')+' cartas'+(mpStats&&mpStats.err?' · '+mpStats.err+' erros':'')+'...');
   }else if(d.type==='zr-done'){
-    if(d.night&&mpNightStats){
-      mpRunning=false;mpJob=null;renderInventory();
-      mpSetStatus('Menor da Liga concluido em '+new Date().toLocaleString('pt-BR')+': '+mpNightStats.low+' cartas lidas'+(mpNightStats.err?' · '+mpNightStats.err+' erros':'')+'. Ja esta no estoque (coluna Menor Liga).');
-      showToast('Menor da Liga atualizado');return;
-    }
-    mpRunning=false;mpJob=null;
-    mpSetStatus('Concluido: '+mpReceived+' cartas. Revise e aprove abaixo.');
-    showToast('Atualizacao de precos concluida');
-  }else if(d.type==='zr-limit'){
-    mpRunning=false;mpJob=null;
-    mpSetStatus('A Liga atingiu o limite de 200 consultas em 4 horas. Feitas: '+mpReceived+'. As outras '+d.left+' entram numa proxima rodada (daqui a algumas horas).');
-    showToast('Limite de consultas da Liga atingido','error');
+    mpJob=null;
+    mpSetStatus('Concluido em '+new Date().toLocaleString('pt-BR')+': '+mpReceived+' cartas'+(mpStats&&mpStats.err?' · '+mpStats.err+' erros':'')+'. Ja esta no estoque (coluna Menor Liga).');
+    showToast('Menor da Liga atualizado');
   }
 });
-
-async function mpSaveResults(list){
-  // menor anuncio da Liga nao precisa de aprovacao: grava direto no estoque
-  list.forEach(function(x){
-    if(!x||!x.has_lowest)return;
-    var pl={market_lowest_price:x.lowest_price,market_lowest_count:x.lowest_count,market_lowest_by_lang:x.lowest_by_lang,market_lowest_at:new Date().toISOString()};
-    sb.from('inventory').update(pl).eq('id',x.inventory_id).then(function(r){if(r.error)return;var l=inventory.filter(function(i){return i.id===x.inventory_id;})[0];if(l){Object.assign(l,pl);clearTimeout(mpRenderT);mpRenderT=setTimeout(renderInventory,1500);}});
-  });
-  // diagnostico temporario do campo de preco (ver MP_LOWEST_DIAG)
-  list.forEach(function(x){if(x&&x.debug)sb.from('market_price_proposals').insert({user_id:currentUser.id,inventory_id:x.inventory_id,note:x.debug,status:'debug'}).then(function(){});});
-  var rows=list.filter(function(x){return x&&x.inventory_id;}).map(function(x){
-    return {user_id:currentUser.id,inventory_id:x.inventory_id,last_price:x.last_price,last_sale_date:x.last_sale_date,sold_12m:x.sold_12m,recent_qty:x.recent_qty,recent_avg:x.recent_avg,note:x.note||null,status:'pendente',
-      lowest_price:x.lowest_price==null?null:x.lowest_price,lowest_count:x.lowest_count==null?null:x.lowest_count,lowest_by_lang:x.lowest_by_lang||null,lowest_note:x.lowest_note||null};
-  });
-  if(!rows.length)return;
-  var r=await sb.from('market_price_proposals').insert(rows).select();
-  if(r.error){showToast('Erro ao salvar proposta: '+r.error.message,'error');return;}
-  mpProposals=mpProposals.concat(r.data||[]);
-  renderMarketProposals();
-}
 
 async function mpImportPasted(){
   var txt=document.getElementById('mpPaste').value.trim();
   var list;try{list=JSON.parse(txt);}catch(e){showToast('Conteudo colado invalido','error');return;}
   if(!Array.isArray(list)||!list.length){showToast('Nenhum resultado no conteudo colado','error');return;}
-  await sb.from('market_price_proposals').update({status:'substituida'}).eq('user_id',currentUser.id).eq('status','pendente');
-  mpProposals=[];mpSelected=new Set();
-  for(var k=0;k<list.length;k+=100){await mpSaveResults(list.slice(k,k+100));}
+  mpStats={ok:0,err:0};
+  for(var k=0;k<list.length;k+=10){await Promise.all(list.slice(k,k+10).map(mpApply));}
   document.getElementById('mpPaste').value='';
-  showToast(list.length+' resultados importados');
-}
-
-function loadMarketProposals(){
-  return sb.from('market_price_proposals').select('*').eq('user_id',currentUser.id).eq('status','pendente').order('created_at').then(function(r){
-    if(r.error){showToast('Erro ao carregar propostas: '+r.error.message,'error');return;}
-    mpProposals=r.data||[];
-    renderMarketProposals();
-  });
-}
-
-function renderMarketProposals(){
-  var tb=document.getElementById('mpTable');if(!tb)return;
-  var rows=mpProposals.map(function(p){
-    var inv=inventory.filter(function(i){return i.id===p.inventory_id;})[0]||{};
-    var dif=(p.last_price&&inv.sale_price>0)?(inv.sale_price/p.last_price-1)*100:null;
-    return {p:p,inv:inv,dif:dif};
-  });
-  rows.sort(function(a,b){
-    if(a.p.last_price==null&&b.p.last_price!=null)return 1;
-    if(b.p.last_price==null&&a.p.last_price!=null)return -1;
-    return Math.abs(b.dif||0)-Math.abs(a.dif||0);
-  });
-  var withPrice=rows.filter(function(x){return x.p.last_price!=null;}).length;
-  document.getElementById('mpCount').textContent=mpProposals.length?(mpProposals.length+' propostas pendentes ('+withPrice+' com preco, '+mpSelected.size+' selecionadas)'):'Nenhuma proposta pendente';
-  if(!rows.length){tb.innerHTML='<tr><td colspan="10" style="text-align:center;color:var(--text3);padding:16px">Nenhuma proposta pendente. Clique em Iniciar atualizacao.</td></tr>';return;}
-  tb.innerHTML=rows.map(function(x){
-    var p=x.p,inv=x.inv,has=p.last_price!=null||p.lowest_price!=null;
-    var difCol=x.dif==null?'var(--text3)':(x.dif>=0?'var(--success)':'var(--danger)');
-    var cur=inv.market_price!=null?fmt(inv.market_price):'-';
-    return '<tr>'
-      +'<td><input type="checkbox" '+(has?'':'disabled')+' '+(mpSelected.has(p.id)?'checked':'')+' onchange="mpToggle(\''+p.id+'\',this.checked)"></td>'
-      +'<td><b>'+mpEsc(inv.name||'(item removido)')+'</b><br><span style="color:var(--text2)">'+mpEsc((inv.condition||'')+' · '+(inv.language||'')+(inv.extras?' · '+inv.extras:''))+'</span></td>'
-      +'<td>'+(inv.sale_price>0?fmt(inv.sale_price):'-')+'</td>'
-      +'<td style="color:var(--text2)">'+cur+'</td>'
-      +'<td>'+(has?'<b>'+fmt(p.last_price)+'</b><br><span style="color:var(--text2)">'+mpFmtDate(p.last_sale_date)+'</span>':'-')+'</td>'
-      +'<td>'+(p.sold_12m!=null?p.sold_12m:'-')+'</td>'
-      +'<td>'+(p.recent_avg!=null?fmt(p.recent_avg)+'<br><span style="color:var(--text2)">'+p.recent_qty+' un.</span>':'-')+'</td>'
-      +'<td style="color:'+difCol+';font-weight:600">'+(x.dif==null?'-':(x.dif>0?'+':'')+x.dif.toFixed(0)+'%')+'</td>'
-      +'<td>'+mpLowestCell(p,inv)+'</td>'
-      +'<td style="color:var(--text2);max-width:260px">'+mpEsc([p.note,p.lowest_note].filter(Boolean).join(' · '))+'</td>'
-      +'</tr>';
-  }).join('');
-}
-
-// Coluna "Menor anuncio agora": menor oferta na mesma condicao/idioma/extras + quadro por idioma x condicao
-var MP_LANG_LABEL={'PT-BR':'Português','PT/EN':'Português/Inglês','EN':'Inglês','JP':'Japonês','CH':'Chinês','KO':'Coreano','FR':'Francês','ES':'Espanhol','DE':'Alemão','IT':'Italiano'};
-var MP_CONDS=['M','NM','SP','MP','HP','D'];
-function mpLowestCell(p,inv){
-  var out=p.lowest_price!=null?'<b>'+fmt(p.lowest_price)+'</b><br><span style="color:var(--text2)">'+p.lowest_count+' oferta(s) '+mpEsc((inv.condition||'')+' · '+(inv.language||''))+'</span>':'-';
-  if(inv.sale_price>0&&p.lowest_price>0){var d=(inv.sale_price/p.lowest_price-1)*100;out+='<br><span style="font-weight:600;color:'+(d>0?'var(--danger)':'var(--success)')+'">venda '+(d>0?'+':'')+d.toFixed(0)+'% vs menor</span>';}
-  var m=p.lowest_by_lang;
-  if(m&&Object.keys(m).length){
-    var rows=Object.keys(m).sort(function(a,b){return (a===inv.language?-1:0)-(b===inv.language?-1:0)||a.localeCompare(b);}).map(function(l){
-      return '<tr><td style="padding:2px 6px;font-weight:'+(l===inv.language?'700':'400')+'">'+mpEsc(MP_LANG_LABEL[l]||l)+'</td>'+MP_CONDS.map(function(c){var v=m[l][c];
-        var me=l===inv.language&&c===inv.condition;
-        return '<td style="padding:2px 6px;white-space:nowrap;'+(me?'background:var(--bg2);font-weight:700':'')+'">'+(v?(v[0]!=null?fmt(v[0]):'<span title="preco nao lido">?</span>')+' <span style="color:var(--text3)">('+v[1]+')</span>':'<span style="color:var(--text3)">-</span>')+'</td>';}).join('')+'</tr>';
-    }).join('');
-    out+='<details style="margin-top:4px"><summary style="cursor:pointer;color:var(--text2)">por idioma e condição</summary><table style="font-size:11px;margin-top:4px"><tr><th></th>'+MP_CONDS.map(function(c){return '<th style="padding:2px 6px">'+c+'</th>';}).join('')+'</tr>'+rows+'</table><span style="color:var(--text3);font-size:11px">menor preço (nº de ofertas)</span></details>';
-  }
-  return out;
-}
-
-function mpToggle(id,on){if(on)mpSelected.add(id);else mpSelected.delete(id);renderMarketProposals();}
-function mpSelectAll(on){
-  mpSelected=new Set();
-  if(on)mpProposals.forEach(function(p){if(p.last_price!=null||p.lowest_price!=null)mpSelected.add(p.id);});
-  renderMarketProposals();
-}
-
-async function mpDecide(status){
-  var ids=Array.from(mpSelected);
-  if(!ids.length){showToast('Selecione ao menos uma proposta','error');return;}
-  var label=status==='aprovada'?'Aprovar':'Descartar';
-  if(!confirm(label+' '+ids.length+' proposta(s)?'+(status==='aprovada'?'\nO Preco Mercado e as Vendas 12m dessas cartas serao atualizados.':'')))return;
-  var now=new Date().toISOString(),errors=0;
-  if(status==='aprovada'){
-    var chosen=mpProposals.filter(function(p){return mpSelected.has(p.id);});
-    for(var k=0;k<chosen.length;k+=10){
-      await Promise.all(chosen.slice(k,k+10).map(function(p){
-        var payload={};
-        if(p.last_price!=null)Object.assign(payload,{market_price:p.last_price,market_sold_qty:p.sold_12m,market_last_sale_date:p.last_sale_date,market_updated_at:now,market_note:p.note||null});
-        if(p.lowest_price!=null||p.lowest_by_lang)Object.assign(payload,{market_lowest_price:p.lowest_price,market_lowest_count:p.lowest_count,market_lowest_by_lang:p.lowest_by_lang,market_lowest_at:now});
-        if(!Object.keys(payload).length)return Promise.resolve();
-        return sb.from('inventory').update(payload).eq('id',p.inventory_id).then(function(r){
-          if(r.error){errors++;return;}
-          var local=inventory.filter(function(i){return i.id===p.inventory_id;})[0];
-          if(local)Object.assign(local,payload);
-        });
-      }));
-    }
-  }
-  var r=await sb.from('market_price_proposals').update({status:status,decided_at:now}).in('id',ids);
-  if(r.error){showToast('Erro: '+r.error.message,'error');return;}
-  mpProposals=mpProposals.filter(function(p){return !mpSelected.has(p.id);});
-  mpSelected=new Set();
-  renderMarketProposals();
-  renderInventory();
-  showToast(errors?(errors+' itens nao foram atualizados'):(ids.length+' proposta(s) '+(status==='aprovada'?'aprovadas':'descartadas')),errors?'error':undefined);
+  showToast(mpStats.ok+' resultados importados'+(mpStats.err?' ('+mpStats.err+' erros)':''));
 }
 
 function exportSales(){
