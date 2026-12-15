@@ -6371,9 +6371,9 @@ function zrLigaBookmarklet(){
     // Cada pedaco e uma classe CSS com background-position numa imagem (sprite) que muda a cada pagina.
     // Decifra por: (1) precos conhecidos da propria pagina (menor/maior de cada variacao em cards_editions.price),
     // (2) pixels da imagem quando o navegador deixa ler (aprende o formato de cada digito e guarda), (3) memoria de execucoes anteriores.
-    var GK='zr_glyph_v1',glyph={};try{glyph=JSON.parse(localStorage.getItem(GK)||'{}');}catch(e){glyph={};}
+    var glyph={}; // digitos aprendidos: valem so para a pagina atual (cada pagina tem a sua imagem)
     var TK='zr_tpl_v1',tpl={};try{tpl=JSON.parse(localStorage.getItem(TK)||'{}');}catch(e){tpl={};}
-    var saveG=function(){try{localStorage.setItem(GK,JSON.stringify(glyph));localStorage.setItem(TK,JSON.stringify(tpl));}catch(e){}};
+    var saveG=function(){try{localStorage.setItem(TK,JSON.stringify(tpl));}catch(e){}};
     var pixOk=null,stats={pages:0,offers:0,decoded:0,pix:0};
     function parseCss(h){
       var css={},sprite=null,m,re=/\.([A-Za-z]{3,12})\{([^}]*)\}/g;
@@ -6497,23 +6497,37 @@ function zrLigaBookmarklet(){
         var pg={ok:!!h,eds:eds,stock:stock};
         if(h&&stock){
           stats.pages++;
+          glyph={};
           pgCss=parseCss(h);pgPix=pgCss.sprite?await loadPix(pgCss.sprite):null;
           var live=stock.filter(function(s){return +s.sellType===1;}).sort(function(a,b){return (+a.p)-(+b.p);});
           // 1) aprende com o menor e o maior de cada variacao (cards_editions.price)
+          var groups=[];
           (eds||[]).forEach(function(e){
             var pr=e.price||{};
             Object.keys(pr).forEach(function(xk){
               var g=live.filter(function(s){return (eds.length===1||String(s.idEdicao)===String(e.teap)||String(s.idEdicao)===String(e.id)||(e.num&&norm(s.num)===norm(e.num)))&&String(+s.extras||0)===xk&&!(+s.is_graded);});
               if(!g.length)return;
-              if(pr[xk].p)teach(g[0],pr[xk].p);
-              if(pr[xk].g&&g.length>1)teach(g[g.length-1],pr[xk].g);
+              if(pr[xk].p){teach(g[0],pr[xk].p);g[0]._anchor=parseFloat(pr[xk].p);}
+              if(pr[xk].g&&g.length>1){teach(g[g.length-1],pr[xk].g);g[g.length-1]._anchor=parseFloat(pr[xk].g);}
+              groups.push({g:g,m:pr[xk].m?parseFloat(pr[xk].m):null});
             });
           });
           // 1b) digitos que faltam: testa as combinacoes que respeitam a ordem das ofertas e batem com a media (m) da Liga
           try{solve(live,eds||[]);}catch(e){}
           // 2) decifra todas as ofertas; os precos tem que subir junto com a ordem (p)
           var last=-1;
-          live.forEach(function(s){var v=decode(s);stats.offers++;if(v!=null){stats.decoded++;if(v+0.001<last)v=null;else last=v;}s._v=v;});
+          live.forEach(function(s){var v=s._anchor!=null?s._anchor:decode(s);stats.offers++;if(v!=null){if(v+0.001<last&&s._anchor==null)v=null;else last=v;}s._v=v;});
+          // 3) se numa variacao falta o preco de uma unica oferta, a media da Liga da o valor dela
+          groups.forEach(function(G){
+            if(G.m==null)return;var miss=G.g.filter(function(s){return s._v==null;});
+            if(miss.length!==1)return;
+            var sum=G.g.reduce(function(a,s){return a+(s._v||0);},0),v=Math.round((G.m*G.g.length-sum)*100)/100;
+            var i=live.indexOf(miss[0]),prev=null,next=null;
+            for(var a=i-1;a>=0;a--)if(live[a]._v!=null){prev=live[a]._v;break;}
+            for(a=i+1;a<live.length;a++)if(live[a]._v!=null){next=live[a]._v;break;}
+            if(v>0&&(prev==null||v+0.02>=prev)&&(next==null||v-0.02<=next))miss[0]._v=v;
+          });
+          live.forEach(function(s){if(s._v!=null)stats.decoded++;});
           ranges(live);
           saveG();
         }
