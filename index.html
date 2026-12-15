@@ -6458,7 +6458,7 @@ function zrLigaBookmarklet(){
       var means={};eds.forEach(function(e){var pr=e.price||{};Object.keys(pr).forEach(function(xk){if(pr[xk].m)means[xk]=+pr[xk].m;});});
       var asg={},sols=[],nodes=0,LIM=60000,vals=new Array(offs.length);
       var dg=function(k){return glyph[k]!=null?glyph[k]:asg[k];};
-      var val=function(o){if(o.plain!=null)return o.plain;var a='',b='',i;for(i=0;i<o.tk.int.length;i++)a+=dg(o.tk.int[i]);for(i=0;i<o.tk.dec.length;i++)b+=dg(o.tk.dec[i]);return parseFloat(a+'.'+(b||'0'));};
+      var val=function(o){if(o.plain!=null)return o.plain;var a='',b='',i;for(i=0;i<o.tk.int.length;i++)a+=dg(o.tk.int[i]);for(i=0;i<o.tk.dec.length;i++)b+=dg(o.tk.dec[i]);if(a.length>1&&a[0]==='0')return -1;return parseFloat(a+'.'+(b||'0'));};
       function rec(i,j){
         if(++nodes>LIM||sols.length>400)return;
         if(i===offs.length){
@@ -6468,7 +6468,7 @@ function zrLigaBookmarklet(){
         }
         if(j<newAt[i].length){var k=newAt[i][j];for(var d=0;d<10;d++){asg[k]=String(d);rec(i,j+1);}delete asg[k];return;}
         var v=val(offs[i]);
-        if(i>0&&v+0.001<vals[i-1])return; // quebrou a ordem
+        if(v<0||(i>0&&v+0.001<vals[i-1]))return; // zero a esquerda ou quebrou a ordem
         vals[i]=v;rec(i+1,0);
       }
       rec(0,0);
@@ -6477,6 +6477,38 @@ function zrLigaBookmarklet(){
       var ok=sols.filter(function(x){return x.sc<=best+0.02;});
       if(Object.keys(means).length&&best>0.05*Object.keys(means).length)ok=sols; // media nao bateu: usa so a ordem
       U.forEach(function(k){var d=ok[0].a[k];if(ok.every(function(x){return x.a[k]===d;}))glyph[k]=d;});
+    }
+    // Raciocinio por oferta: com ate 3 digitos desconhecidos, testa as possibilidades que ficam entre
+    // as ofertas vizinhas ja lidas (e sem zero a esquerda). Se sobrar uma so, grava o valor e aprende os digitos.
+    function localSolve(live){
+      for(var round=0;round<6;round++){
+        var changed=false;
+        live.forEach(function(s){if(s._v==null&&s._anchor==null){var v=decode(s);if(v!=null)s._v=v;}});
+        for(var i=0;i<live.length;i++){
+          var s=live[i];if(s._v!=null)continue;
+          var tk=tokens(s);if(!tk||!tk.int.length)continue;
+          var cells=tk.int.concat(tk.dec);if(cells.some(function(k){return !k;}))continue;
+          var U=[];cells.forEach(function(k){if(glyph[k]==null&&U.indexOf(k)<0)U.push(k);});
+          if(!U.length||U.length>3)continue;
+          var lo=-1,hi=1e9;
+          for(var a=i-1;a>=0;a--)if(live[a]._v!=null){lo=live[a]._v;break;}
+          for(a=i+1;a<live.length;a++)if(live[a]._v!=null){hi=live[a]._v;break;}
+          var sols=[],asg={},N=Math.pow(10,U.length);
+          for(var n=0;n<N;n++){
+            var x=n;U.forEach(function(k){asg[k]=String(x%10);x=Math.floor(x/10);});
+            var d=function(k){return glyph[k]!=null?glyph[k]:asg[k];};
+            var ip=tk.int.map(d).join(''),dp=tk.dec.map(d).join('');
+            if(ip.length>1&&ip[0]==='0')continue;
+            var v=parseFloat(ip+'.'+(dp||'0'));
+            if(v+0.001<lo||v-0.001>hi)continue;
+            sols.push({v:v,a:Object.assign({},asg)});
+          }
+          if(!sols.length)continue;
+          U.forEach(function(k){var dg=sols[0].a[k];if(sols.every(function(z){return z.a[k]===dg;})){glyph[k]=dg;changed=true;}});
+          if(sols.every(function(z){return z.v===sols[0].v;})){s._v=sols[0].v;changed=true;}
+        }
+        if(!changed)break;
+      }
     }
     // Faixa possivel de cada oferta (digito desconhecido = 0..9), apertada pela ordem das ofertas
     function ranges(live){
@@ -6506,12 +6538,19 @@ function zrLigaBookmarklet(){
           var groups=[];
           (eds||[]).forEach(function(e){
             var pr=e.price||{};
+            var sameEd=function(s){return eds.length===1||String(s.idEdicao)===String(e.teap)||String(s.idEdicao)===String(e.id)||(e.num&&norm(s.num)===norm(e.num));};
             Object.keys(pr).forEach(function(xk){
-              var g=live.filter(function(s){return (eds.length===1||String(s.idEdicao)===String(e.teap)||String(s.idEdicao)===String(e.id)||(e.num&&norm(s.num)===norm(e.num)))&&String(+s.extras||0)===xk&&!(+s.is_graded);});
+              var P=pr[xk];if(!P||Array.isArray(P)||!P.p)return; // a Liga manda [] quando a variacao nao tem resumo
+              var g=live.filter(function(s){return sameEd(s)&&String(+s.extras||0)===xk&&!(+s.is_graded);});
+              // Quando nenhuma oferta tem o codigo "0" (ex.: Foil+Promo = 14), a Liga usa o "0" como resumo de todas as ofertas
+              if(!g.length&&xk==='0')g=live.filter(function(s){return sameEd(s)&&!(+s.is_graded);});
               if(!g.length)return;
-              if(pr[xk].p){teach(g[0],pr[xk].p);g[0]._anchor=parseFloat(pr[xk].p);}
-              if(pr[xk].g&&g.length>1){teach(g[g.length-1],pr[xk].g);g[g.length-1]._anchor=parseFloat(pr[xk].g);}
-              groups.push({g:g,m:pr[xk].m?parseFloat(pr[xk].m):null});
+              // so vale como preco se o numero de digitos bater (senao o grupo esta errado)
+              var fit=function(s,v){var tk=tokens(s);if(!tk)return s.precoFinal||s.preco?Math.abs(parseFloat(s.precoFinal||s.preco)-v)<0.005:false;var f=Number(v).toFixed(2).split('.');return tk.int.length===f[0].length&&tk.dec.length===f[1].length;};
+              var vp=parseFloat(P.p),vg=parseFloat(P.g);
+              if(vp>0&&fit(g[0],vp)){teach(g[0],vp);g[0]._anchor=vp;}
+              if(vg>0&&g.length>1&&fit(g[g.length-1],vg)){teach(g[g.length-1],vg);g[g.length-1]._anchor=vg;}
+              groups.push({g:g,m:P.m?parseFloat(P.m):null});
             });
           });
           // 1b) digitos que faltam: testa as combinacoes que respeitam a ordem das ofertas e batem com a media (m) da Liga
@@ -6529,6 +6568,7 @@ function zrLigaBookmarklet(){
             for(a=i+1;a<live.length;a++)if(live[a]._v!=null){next=live[a]._v;break;}
             if(v>0&&(prev==null||v+0.02>=prev)&&(next==null||v-0.02<=next))miss[0]._v=v;
           });
+          localSolve(live);
           live.forEach(function(s){if(s._v!=null)stats.decoded++;});
           ranges(live);
           live.forEach(function(s){var tk=tokens(s);s._tk=tk?tk.int.concat(['V'],tk.dec).map(function(k){return k?(glyph[k]!=null?glyph[k]:'?'):'x';}).join(''):null;});
@@ -6552,7 +6592,7 @@ function zrLigaBookmarklet(){
       var bx=stk.filter(okXs);var base=bx.length?bx:stk;
       // quadro idioma x condicao: [menor preco decifrado (ou null), n de ofertas]
       var mat={};
-      base.forEach(function(s){var l=LC[+s.idioma]||('L'+s.idioma),q=QC[+s.qualid]||('Q'+s.qualid);mat[l]=mat[l]||{};var x=mat[l][q];if(!x){x=mat[l][q]=[null,0,false];}x[1]++;if(x[0]==null&&!x[2]){if(s._v!=null)x[0]=s._v;else if(s._lo!=null&&s._hi<1e8&&s._hi-s._lo<=Math.max(1,0.05*s._hi))x[0]=Math.round((s._lo+s._hi)/2*100)/100;else x[2]=true;}});
+      base.forEach(function(s){var l=LC[+s.idioma]||('L'+s.idioma),q=QC[+s.qualid]||('Q'+s.qualid);mat[l]=mat[l]||{};var x=mat[l][q];if(!x){x=mat[l][q]=[null,0,false];}x[1]++;if(x[0]==null&&!x[2]){if(s._v!=null)x[0]=s._v;else if(s._lo!=null&&s._hi<1e8&&s._hi-s._lo<=Math.max(1.5,0.08*s._hi))x[0]=Math.round((s._lo+s._hi)/2*100)/100;else x[2]=true;}});
       Object.keys(mat).forEach(function(l){Object.keys(mat[l]).forEach(function(q){mat[l][q]=[mat[l][q][0],mat[l][q][1]];});});
       res.lowest_by_lang=mat;res.has_lowest=true;nLow++;
       var lw=LM[String(it.lang||'').toUpperCase()]||[];
@@ -6562,7 +6602,7 @@ function zrLigaBookmarklet(){
       res.lowest_count=pickL.length;
       res.lowest_2=pickL[1]&&pickL[1]._v!=null?pickL[1]._v:null;
       res.lowest_3=pickL[2]&&pickL[2]._v!=null?pickL[2]._v:null;
-      var f0=pickL[0],tight=function(s){return s._lo!=null&&s._hi<1e8&&s._hi-s._lo<=Math.max(1,0.05*s._hi);};
+      var f0=pickL[0],tight=function(s){return s._lo!=null&&s._hi<1e8&&s._hi-s._lo<=Math.max(1.5,0.08*s._hi);};
       if(f0._v!=null){res.lowest_price=f0._v;}
       else if(tight(f0)){res.lowest_price=Math.round((f0._lo+f0._hi)/2*100)/100;res.lowest_approx=true;res.lowest_note='Aproximado: entre R$ '+f0._lo.toFixed(2)+' e R$ '+f0._hi.toFixed(2);}
       else{
