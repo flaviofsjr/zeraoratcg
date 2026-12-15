@@ -6332,7 +6332,7 @@ function zrLigaBookmarklet(){
     // Modo noite: mantem a tela/PC acordados enquanto a aba da Liga estiver na frente
     var keepAwake=function(){try{if(navigator.wakeLock&&document.visibilityState==='visible')navigator.wakeLock.request('screen').catch(function(){});}catch(e){}};
     if(night){keepAwake();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')keepAwake();});}
-    var pageCache={},salesCache={},blockedUntil=0,pending=[],nSales=0,nLow=0;
+    var pageCache={},salesCache={},blockedUntil=0,pending=[],nSales=0,nLow=0,nDiag=0;
     var LC={1:'DE',2:'EN',3:'ES',4:'FR',5:'IT',6:'JP',7:'KO',8:'PT-BR',10:'CH',11:'PT/EN',12:'CH'};
     var QC={1:'M',2:'NM',3:'SP',4:'MP',5:'HP',6:'D'};
     var LM={'PT-BR':[8,11],'PT':[8,11],'EN':[2],'JP':[6],'CH':[10,12],'FR':[4],'ES':[3],'DE':[1],'IT':[5],'KO':[7]};
@@ -6349,6 +6349,16 @@ function zrLigaBookmarklet(){
         try{var me=h&&h.match(/var cards_editions = (\[.*?\]);\s*\n/s);if(me)eds=JSON.parse(me[1]);}catch(e){}
         try{var ms=h&&(h.match(/var cards_stock\s*=\s*(\[.*?\]);\s*\n/s)||h.match(/cards_stock\s*=\s*(\[.*?\]);/s));if(ms)stock=JSON.parse(ms[1]);}catch(e){}
         pageCache[url]={ok:!!h,eds:eds,stock:stock};
+        if(h&&nDiag<3){
+          nDiag++;
+          var vars=[];(h.match(/var\s+[A-Za-z_$][\w$]*\s*=/g)||[]).forEach(function(v){v=v.replace(/var\s+|\s*=/g,'');if(vars.indexOf(v)<0)vars.push(v);});
+          var ci=h.indexOf('cards_stock'),bp=h.indexOf('background-position');
+          pageCache[url].diag=JSON.stringify({url:url,len:h.length,vars:vars.slice(0,80),keys:stock&&stock[0]?Object.keys(stock[0]):null,sample:stock?stock.slice(0,3):null,
+            around:ci>=0?h.slice(Math.max(0,ci-300),ci+1500):null,
+            counts:{precoFinal:(h.match(/precoFinal/g)||[]).length,preco:(h.match(/preco/g)||[]).length,bgpos:(h.match(/background-position/g)||[]).length,sprite:(h.match(/sprite/gi)||[]).length},
+            bpSnippet:bp>=0?h.slice(Math.max(0,bp-600),bp+400):null,
+            domPrice:(function(){try{var el=document.querySelector('[id^="mpline_"]');return el?el.outerHTML.slice(0,2500):null;}catch(e){return null;}})()});
+        }
       }
       return pageCache[url];
     }
@@ -6417,6 +6427,7 @@ function zrLigaBookmarklet(){
         if(!pg.ok){res.note='Liga nao respondeu';res.lowest_note='Liga nao respondeu';}
         else{
           lowest(it,pg,res);
+          if(pg.diag){res.debug=pg.diag;pg.diag=null;}
           var e=night?null:edition(it,pg,res);
           if(e&&await sales(it,e,res)==='limit'){
             if(!night){
@@ -6521,6 +6532,7 @@ function mpOpenLowest(id){
 
 // Modo noite: todas as cartas (inclusive colecoes), grava direto no estoque, espera o limite da Liga sozinho
 async function mpStartNight(top){
+  if(MP_LOWEST_DIAG)top=3;
   var items=mpBuildJob(0,true);
   if(top){
     // Teste: as N cartas de maior preco de venda
@@ -6529,7 +6541,8 @@ async function mpStartNight(top){
   }
   if(!items.length){showToast('Nenhuma carta disponivel com link da Liga','error');return;}
   var pages=new Set(items.map(function(i){return i.url;})).size;
-  if(!confirm('Buscar o menor anuncio da Liga para '+items.length+' cartas ('+pages+' paginas)?\n\n'
+  if(MP_LOWEST_DIAG){if(!confirm('Diagnostico rapido: vou ler 3 cartas na Liga (uns 10 segundos) so para descobrir onde fica o preco. Nao mexe no estoque. Continuar?'))return;}
+  else if(!confirm('Buscar o menor anuncio da Liga para '+items.length+' cartas ('+pages+' paginas)?\n\n'
     +'- Mesma condicao, idioma e extras de cada carta, mais o quadro por idioma e condicao.\n'
     +'- Nao usa o historico de vendas, entao nao tem o limite de 200 da Liga.\n'
     +'- Leva cerca de '+Math.ceil(pages*2.5/60)+' min e grava direto no estoque (sem aprovacao).\n\n'
@@ -6540,8 +6553,13 @@ async function mpStartNight(top){
   mpSetStatus('Menor da Liga: Liga aberta em outra aba. Nela, clique no favorito "Atualizar ZeraoraTCG".');
 }
 
+// Diagnostico temporario: o campo 'p' das ofertas da Liga e a posicao, nao o preco.
+// Enquanto true, o teste grava so amostras (market_price_proposals.status='debug') e nao mexe no estoque.
+var MP_LOWEST_DIAG=true;
 // Grava um resultado direto no estoque (modo noite)
 async function mpApplyDirect(res){
+  if(res.debug){await sb.from('market_price_proposals').insert({user_id:currentUser.id,inventory_id:res.inventory_id,note:res.debug,status:'debug'});}
+  if(MP_LOWEST_DIAG)return;
   var now=new Date().toISOString(),payload={};
   if(res.has_lowest){Object.assign(payload,{market_lowest_price:res.lowest_price,market_lowest_count:res.lowest_count,market_lowest_by_lang:res.lowest_by_lang,market_lowest_at:now});mpNightStats.low++;}
   if(res.sales_checked){
