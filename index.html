@@ -927,7 +927,7 @@ tr:hover td{background:var(--bg2)}
       <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
         <button class="btn-primary" style="width:auto" onclick="mpStartRun()"><i class="ti ti-player-play"></i> Iniciar atualização</button>
         <button class="btn-primary" style="width:auto;background:#1e293b" onclick="mpStartNight()" title="Menor anuncio na Liga de todas as cartas, inclusive colecoes; sem limite de consultas; grava direto no estoque"><i class="ti ti-coin"></i> Atualizar menor da Liga (todas)</button>
-        <button class="btn-secondary" style="width:auto" onclick="mpStartNight(100)" title="Teste: menor anuncio das 100 cartas de maior preco de venda (~4 min)"><i class="ti ti-flask"></i> Testar: 100 mais caras</button>
+        <button class="btn-secondary" style="width:auto" onclick="mpStartNight(30)" title="Teste: menor anuncio das 30 cartas de maior preco de venda (~2 min)"><i class="ti ti-flask"></i> Testar: 30 mais caras</button>
         <button class="btn-secondary" style="width:auto" onclick="mpStartRun(10)" title="Roda só 10 cartas, misturando idiomas e condições"><i class="ti ti-flask"></i> Testar com 10 cartas</button>
         <span id="mpStatus" style="color:var(--text2)"></span>
       </div>
@@ -6343,46 +6343,141 @@ function zrLigaBookmarklet(){
       if(results.length%25===0){try{localStorage.setItem('zr_results',JSON.stringify(results));}catch(e){}}
       try{if(!op.closed)op.postMessage({type:'zr-result',result:res,night:!!night},origin);}catch(e){}
     };
+    // ---- Precos da Liga: na maioria das ofertas o preco vem como "pedacos" de uma imagem de digitos (precoCss).
+    // Cada pedaco e uma classe CSS com background-position numa imagem (sprite) que muda a cada pagina.
+    // Decifra por: (1) precos conhecidos da propria pagina (menor/maior de cada variacao em cards_editions.price),
+    // (2) pixels da imagem quando o navegador deixa ler (aprende o formato de cada digito e guarda), (3) memoria de execucoes anteriores.
+    var GK='zr_glyph_v1',glyph={};try{glyph=JSON.parse(localStorage.getItem(GK)||'{}');}catch(e){glyph={};}
+    var TK='zr_tpl_v1',tpl={};try{tpl=JSON.parse(localStorage.getItem(TK)||'{}');}catch(e){tpl={};}
+    var saveG=function(){try{localStorage.setItem(GK,JSON.stringify(glyph));localStorage.setItem(TK,JSON.stringify(tpl));}catch(e){}};
+    var pixOk=null,stats={pages:0,offers:0,decoded:0,pix:0};
+    function parseCss(h){
+      var css={},sprite=null,m,re=/\.([A-Za-z]{3,12})\{([^}]*)\}/g;
+      while((m=re.exec(h))){
+        var b=m[2],bi=b.match(/background-image:url\(([^)]+)\)/),bp=b.match(/background-position:(-?\d+)px\s+(-?\d+)px/);
+        if(bi){sprite=bi[1].replace(/['"]/g,'');}
+        if(bp)css[m[1]]={x:-(+bp[1]),y:-(+bp[2]),w:/width:\s*5px/.test(b)?5:7};
+      }
+      return {css:css,sprite:sprite};
+    }
+    function loadPix(url){
+      return new Promise(function(r){
+        if(pixOk===false){r(null);return;}
+        var img=new Image();img.crossOrigin='anonymous';
+        var done=false,t=setTimeout(function(){if(!done){done=true;r(null);}},8000);
+        img.onload=function(){if(done)return;done=true;clearTimeout(t);try{var c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;var x=c.getContext('2d');x.drawImage(img,0,0);var d=x.getImageData(0,0,c.width,c.height);pixOk=true;r(d);}catch(e){pixOk=false;r(null);}};
+        img.onerror=function(){if(done)return;done=true;clearTimeout(t);pixOk=false;r(null);};
+        img.src=(url.indexOf('//')===0?'https:':'')+url;
+      });
+    }
+    function vecAt(d,c){
+      if(!d)return null;var v=[],s=0,n=0,X,Y;
+      for(Y=0;Y<15;Y++)for(X=0;X<c.w;X++){var px=c.x+X,py=c.y+Y;var g=0;if(px<d.width&&py<d.height){var i=(py*d.width+px)*4;g=(d.data[i]+d.data[i+1]+d.data[i+2])/3;}v.push(g);s+=g;n++;}
+      var mu=s/n,sd=0;v.forEach(function(g){sd+=(g-mu)*(g-mu);});sd=Math.sqrt(sd/n)||1;
+      return v.map(function(g){return Math.round((g-mu)/sd*100)/100;});
+    }
+    function tplMatch(v){
+      if(!v)return null;var best=null,bd=1e9,sec=1e9;
+      Object.keys(tpl).forEach(function(dg){tpl[dg].forEach(function(t){if(t.length!==v.length)return;var s=0;for(var i=0;i<v.length;i++)s+=Math.abs(v[i]-t[i]);s/=v.length;if(s<bd){if(best!==dg)sec=bd;bd=s;best=dg;}else if(s<sec&&dg!==best)sec=s;});});
+      return (best!==null&&bd<0.45&&bd<sec*0.7)?best:null;
+    }
+    function addTpl(dg,v){if(!v)return;var L=tpl[dg]=tpl[dg]||[];if(L.length<6)L.push(v);}
+    function tokens(s){
+      // devolve [{int:[cell..], dec:[cell..]}] a partir de precoCss
+      if(!s.precoCss)return null;
+      var parts=s.precoCss.split(';'),intp=[],dec=[],afterV=false;
+      parts.forEach(function(t){
+        if(t==='V'){afterV=true;return;}
+        var cls=t.split(' ').filter(function(c){return pgCss.css[c];})[0];
+        var cell=cls?pgCss.css[cls]:null;
+        if(cell&&cell.w===5)return; // separador de milhar
+        (afterV?dec:intp).push(cell?(pgCss.sprite+'|'+cell.x+'|'+cell.y):null);
+      });
+      return {int:intp,dec:dec};
+    }
+    var pgCss={css:{},sprite:null},pgPix=null;
+    function cellDigit(k){
+      if(!k)return null;
+      if(glyph[k]!=null)return glyph[k];
+      if(pgPix){var p=k.split('|'),c=pgCss.css[Object.keys(pgCss.css).filter(function(n){var q=pgCss.css[n];return q.x===+p[1]&&q.y===+p[2];})[0]];if(c){var dg=tplMatch(vecAt(pgPix,c));if(dg!=null){glyph[k]=dg;stats.pix++;return dg;}}}
+      return null;
+    }
+    function decode(s){
+      if(s.precoFinal||s.preco)return parseFloat(s.precoFinal||s.preco);
+      var tk=tokens(s);if(!tk||!tk.int.length)return null;
+      var a=tk.int.map(cellDigit),b=tk.dec.map(cellDigit);
+      if(a.concat(b).some(function(x){return x==null;}))return null;
+      return parseFloat(a.join('')+'.'+(b.join('')||'0'));
+    }
+    function teach(s,val){
+      // grava quais pedacos formam o preco conhecido 'val'
+      var tk=tokens(s);if(!tk)return false;
+      var f=Number(val).toFixed(2).split('.'),I=f[0].split(''),Dd=f[1].split('');
+      if(tk.int.length!==I.length||tk.dec.length!==Dd.length)return false;
+      var pairs=[];tk.int.forEach(function(k,i){pairs.push([k,I[i]]);});tk.dec.forEach(function(k,i){pairs.push([k,Dd[i]]);});
+      if(pairs.some(function(p){return !p[0]||(glyph[p[0]]!=null&&glyph[p[0]]!==p[1]);}))return false; // conflito: ignora
+      pairs.forEach(function(p){glyph[p[0]]=p[1];if(pgPix){var q=p[0].split('|'),n=Object.keys(pgCss.css).filter(function(c){var z=pgCss.css[c];return z.x===+q[1]&&z.y===+q[2];})[0];if(n)addTpl(p[1],vecAt(pgPix,pgCss.css[n]));}});
+      return true;
+    }
     async function page(url){
       if(!(url in pageCache)){
         var h=await get(url,false),eds=null,stock=null;
         try{var me=h&&h.match(/var cards_editions = (\[.*?\]);\s*\n/s);if(me)eds=JSON.parse(me[1]);}catch(e){}
         try{var ms=h&&(h.match(/var cards_stock\s*=\s*(\[.*?\]);\s*\n/s)||h.match(/cards_stock\s*=\s*(\[.*?\]);/s));if(ms)stock=JSON.parse(ms[1]);}catch(e){}
-        pageCache[url]={ok:!!h,eds:eds,stock:stock};
-        if(h&&nDiag<3){
-          nDiag++;
-          var vars=[];(h.match(/var\s+[A-Za-z_$][\w$]*\s*=/g)||[]).forEach(function(v){v=v.replace(/var\s+|\s*=/g,'');if(vars.indexOf(v)<0)vars.push(v);});
-          var ci=h.indexOf('cards_stock'),bp=h.indexOf('background-position');
-          pageCache[url].diag=JSON.stringify({url:url,len:h.length,vars:vars.slice(0,80),keys:stock&&stock[0]?Object.keys(stock[0]):null,sample:stock?stock.slice(0,3):null,
-            around:ci>=0?h.slice(Math.max(0,ci-300),ci+1500):null,
-            counts:{precoFinal:(h.match(/precoFinal/g)||[]).length,preco:(h.match(/preco/g)||[]).length,bgpos:(h.match(/background-position/g)||[]).length,sprite:(h.match(/sprite/gi)||[]).length},
-            bpSnippet:bp>=0?h.slice(Math.max(0,bp-600),bp+400):null,
-            domPrice:(function(){try{var el=document.querySelector('[id^="mpline_"]');return el?el.outerHTML.slice(0,2500):null;}catch(e){return null;}})()});
+        var pg={ok:!!h,eds:eds,stock:stock};
+        if(h&&stock){
+          stats.pages++;
+          pgCss=parseCss(h);pgPix=pgCss.sprite?await loadPix(pgCss.sprite):null;
+          var live=stock.filter(function(s){return +s.sellType===1;}).sort(function(a,b){return (+a.p)-(+b.p);});
+          // 1) aprende com o menor e o maior de cada variacao (cards_editions.price)
+          (eds||[]).forEach(function(e){
+            var pr=e.price||{};
+            Object.keys(pr).forEach(function(xk){
+              var g=live.filter(function(s){return (eds.length===1||String(s.idEdicao)===String(e.teap)||String(s.idEdicao)===String(e.id)||(e.num&&norm(s.num)===norm(e.num)))&&String(+s.extras||0)===xk&&!(+s.is_graded);});
+              if(!g.length)return;
+              if(pr[xk].p)teach(g[0],pr[xk].p);
+              if(pr[xk].g&&g.length>1)teach(g[g.length-1],pr[xk].g);
+            });
+          });
+          // 2) decifra todas as ofertas; os precos tem que subir junto com a ordem (p)
+          var last=-1;
+          live.forEach(function(s){var v=decode(s);stats.offers++;if(v!=null){stats.decoded++;if(v+0.001<last)v=null;else last=v;}s._v=v;});
+          saveG();
         }
+        pageCache[url]=pg;
+        if(h&&nDiag<2){nDiag++;pg.diag=JSON.stringify({url:url,sprite:pgCss.sprite,cells:Object.keys(pgCss.css).length,pix:pixOk,
+          decoded:(stock||[]).filter(function(s){return s._v!=null;}).length,offers:(stock||[]).length,
+          sample:(stock||[]).slice(0,12).map(function(s){return [s.p,s.idioma,s.qualid,s.extras,s._v,s.precoCss||null];}),
+          prices:(eds||[]).map(function(e){return {teap:e.teap,id:e.id,num:e.num,price:e.price};})});}
       }
       return pageCache[url];
     }
     // Menor anuncio agora (ofertas da propria pagina; nao gasta o limite de 200)
     function lowest(it,pg,res){
       if(!pg.stock){res.lowest_note='Pagina sem lista de ofertas (link aponta para busca?)';return;}
-      var stk=pg.stock;
+      var stk=pg.stock.filter(function(s){return +s.sellType===1&&!(+s.is_graded);});
       var un=it.url.match(/[?&]num=([^&]+)/);var tnum=norm(un?decodeURIComponent(un[1]):it.num);
       if(tnum){var bn=stk.filter(function(s){return norm(s.num)===tnum;});if(bn.length)stk=bn;}
       var XC=/promo/i.test(it.extras)?7:/reverse/i.test(it.extras)?3:/foil|holo/i.test(it.extras)?2:0;
       var okXs=function(s){var e=+s.extras||0;return XC?(e>0&&e%XC===0):(e===0||(e%3!==0&&e%7!==0));};
-      stk=stk.filter(function(s){return parseFloat(s.p)>0;});
+      stk.sort(function(a,b){return (+a.p)-(+b.p);});
       var bx=stk.filter(okXs);var base=bx.length?bx:stk;
+      // quadro idioma x condicao: [menor preco decifrado (ou null), n de ofertas]
       var mat={};
-      base.forEach(function(s){var p=parseFloat(s.p),l=LC[+s.idioma]||('L'+s.idioma),q=QC[+s.qualid]||('Q'+s.qualid);mat[l]=mat[l]||{};var x=mat[l][q]=mat[l][q]||[p,0];if(p<x[0])x[0]=p;x[1]++;});
+      base.forEach(function(s){var l=LC[+s.idioma]||('L'+s.idioma),q=QC[+s.qualid]||('Q'+s.qualid);mat[l]=mat[l]||{};var x=mat[l][q];if(!x){x=mat[l][q]=[null,0,false];}x[1]++;if(x[0]==null&&!x[2]){if(s._v!=null)x[0]=s._v;else x[2]=true;}});
+      Object.keys(mat).forEach(function(l){Object.keys(mat[l]).forEach(function(q){mat[l][q]=[mat[l][q][0],mat[l][q][1]];});});
       res.lowest_by_lang=mat;res.has_lowest=true;nLow++;
       var lw=LM[String(it.lang||'').toUpperCase()]||[];
       var same=stk.filter(function(s){return +s.qualid===it.q&&(!lw.length||lw.indexOf(+s.idioma)>=0);});
       var sx=same.filter(okXs);var pickL=sx.length?sx:same;
-      pickL.sort(function(a,b){return parseFloat(a.p)-parseFloat(b.p);});
-      if(pickL.length){
-        res.lowest_price=parseFloat(pickL[0].p);res.lowest_count=pickL.length;
-        if(!sx.length)res.lowest_note='Sem oferta com os mesmos extras; usei extras diferentes';
-      }else res.lowest_note='Nenhuma oferta nessa condicao e idioma ('+stk.length+' ofertas no total)';
+      if(!pickL.length){res.lowest_note='Nenhuma oferta nessa condicao e idioma ('+stk.length+' ofertas no total)';return;}
+      res.lowest_count=pickL.length;
+      if(pickL[0]._v!=null){res.lowest_price=pickL[0]._v;}
+      else{
+        var nxt=pickL.filter(function(s){return s._v!=null;})[0];
+        res.lowest_note='Nao consegui ler o preco da oferta mais barata'+(nxt?'; a proxima legivel custa R$ '+nxt._v.toFixed(2):'');
+      }
+      if(!sx.length)res.lowest_note=(res.lowest_note?res.lowest_note+'; ':'')+'Sem oferta com os mesmos extras; usei extras diferentes';
     }
     function edition(it,pg,res){
       if(!pg.eds){res.note='Link aponta para uma busca, nao para a carta';return null;}
@@ -6457,7 +6552,7 @@ function zrLigaBookmarklet(){
       pending.shift();send(r2);
     }
     try{if(!op.closed)op.postMessage({type:'zr-done',count:results.length,night:!!night},origin);}catch(e){}
-    finish('Concluido: '+items.length+' cartas.'+(night?' Menor anuncio lido em '+nLow+'.':'')+(op.closed?'<br>A aba do ZeraoraTCG foi fechada; copie os resultados e cole la.':(night?' Ja esta gravado no estoque.':' Revise no ZeraoraTCG.')));
+    finish('Concluido: '+items.length+' cartas.'+(night?' Menor anuncio lido em '+nLow+'. Precos decifrados: '+stats.decoded+' de '+stats.offers+' ofertas'+(pixOk===true?' (leitura da imagem: sim)':pixOk===false?' (leitura da imagem: bloqueada)':'')+'.':'')+(op.closed?'<br>A aba do ZeraoraTCG foi fechada; copie os resultados e cole la.':(night?' Ja esta gravado no estoque.':' Revise no ZeraoraTCG.')));
   }
   say('Aguardando a lista de cartas do ZeraoraTCG...');
   window.addEventListener('message',function(ev){
@@ -6555,7 +6650,7 @@ async function mpStartNight(top){
 
 // Diagnostico temporario: o campo 'p' das ofertas da Liga e a posicao, nao o preco.
 // Enquanto true, o teste grava so amostras (market_price_proposals.status='debug') e nao mexe no estoque.
-var MP_LOWEST_DIAG=true;
+var MP_LOWEST_DIAG=false;
 // Grava um resultado direto no estoque (modo noite)
 async function mpApplyDirect(res){
   if(res.debug){await sb.from('market_price_proposals').insert({user_id:currentUser.id,inventory_id:res.inventory_id,note:res.debug,status:'debug'});}
