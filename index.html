@@ -6329,7 +6329,7 @@ function zrLigaBookmarklet(){
       try{
         var r=await fetch(u,{credentials:'include'});var t=await r.text();
         if(t.length<20000){await sleep(3000);continue;}
-        await sleep(600);return t;
+        await sleep(1000);return t;
       }catch(e){await sleep(5000);}
     }
     return null;
@@ -6551,17 +6551,37 @@ function zrLigaBookmarklet(){
       }
       if(!sx.length)res.lowest_note=(res.lowest_note?res.lowest_note+'; ':'')+'Sem oferta com os mesmos extras; usei extras diferentes';
     }
-    for(var k=0;k<items.length;k++){
-      var it=items[k],res=newRes(it);
-      say('Consultando '+(k+1)+' de '+items.length+'<br><span style="opacity:.75">'+String(it.name||'').replace(/</g,'&lt;')+'</span><br><span style="opacity:.75">Deixe esta aba aberta ate terminar.</span>');
+    // Fila: carta que a Liga nao responder volta para o fim uma vez. Se varias seguidas falharem,
+    // a Liga provavelmente esta segurando as consultas: pausa alguns minutos e tenta de novo.
+    var queue=items.slice(),done=0,fails=0,pauses=0,stopped=false;
+    while(queue.length){
+      var it=queue.shift(),res=newRes(it);
+      say('Consultando '+(done+1)+' de '+items.length+'<br><span style="opacity:.75">'+String(it.name||'').replace(/</g,'&lt;')+'</span><br><span style="opacity:.75">Deixe esta aba aberta ate terminar.</span>'+(pauses?'<br><span style="opacity:.75">Pausas por bloqueio da Liga: '+pauses+'</span>':''));
       try{
         var pg=await page(it.url);
-        if(!pg.ok)res.lowest_note='Liga nao respondeu';
-        else lowest(it,pg,res);
+        if(!pg.ok){
+          delete pageCache[it.url];fails++;
+          if(!it._retry){it._retry=1;queue.push(it);}
+          else{res.lowest_note='Liga nao respondeu';await send(res);done++;}
+          if(fails>=3){
+            pauses++;fails=0;
+            if(pauses>6){stopped=true;break;}
+            var until=Date.now()+5*60000;
+            while(Date.now()<until){say('A Liga parou de responder (provavel limite de consultas).<br>Pausa '+pauses+' de 6: volto a tentar em '+Math.ceil((until-Date.now())/60000)+' min.<br><span style="opacity:.75">'+done+' de '+items.length+' prontas.</span>');await sleep(15000);}
+          }
+          continue;
+        }
+        fails=0;
+        lowest(it,pg,res);
       }catch(err){res.lowest_note='Erro: '+err.message;}
-      await send(res);
+      await send(res);done++;
     }
     await flush();
+    if(stopped){
+      try{if(!op.closed)op.postMessage({type:'zr-done',count:results.length},origin);}catch(e){}
+      finish('A Liga continuou bloqueando depois de 6 pausas. Parei em '+done+' de '+items.length+' cartas (gravadas: '+nSaved+').<br>Rode de novo mais tarde: ele comeca pelas que faltaram.');
+      return;
+    }
     try{if(!op.closed)op.postMessage({type:'zr-done',count:results.length},origin);}catch(e){}
     finish('Concluido: '+items.length+' cartas. Precos decifrados: '+stats.decoded+' de '+stats.offers+' ofertas.'+(nSaved>=results.length?' Tudo gravado direto no banco.':(op.closed?'<br>A aba do ZeraoraTCG foi fechada; copie os resultados e cole la.':' Gravado direto no banco: '+nSaved+' de '+results.length+'; o resto foi pela aba do site.')));
   }
