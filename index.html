@@ -926,7 +926,7 @@ tr:hover td{background:var(--bg2)}
       </ol>
       <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
         <button class="btn-primary" style="width:auto" onclick="mpStartRun()"><i class="ti ti-player-play"></i> Iniciar atualização</button>
-        <button class="btn-primary" style="width:auto;background:#1e293b" onclick="mpStartNight()" title="Todas as cartas, inclusive colecoes; grava direto no estoque"><i class="ti ti-moon"></i> Atualizar tudo (modo noite)</button>
+        <button class="btn-primary" style="width:auto;background:#1e293b" onclick="mpStartNight()" title="Menor anuncio na Liga de todas as cartas, inclusive colecoes; sem limite de consultas; grava direto no estoque"><i class="ti ti-coin"></i> Atualizar menor da Liga (todas)</button>
         <button class="btn-secondary" style="width:auto" onclick="mpStartRun(10)" title="Roda só 10 cartas, misturando idiomas e condições"><i class="ti ti-flask"></i> Testar com 10 cartas</button>
         <span id="mpStatus" style="color:var(--text2)"></span>
       </div>
@@ -4687,8 +4687,12 @@ function renderInventory(){
     var marketPriceCell=inv.market_price!=null&&inv.market_price!==''
       ?'<span title="Ultima venda na Liga'+(inv.market_last_sale_date?' em '+mpFmtDate(inv.market_last_sale_date):'')+(inv.market_note?' - '+mpEsc(inv.market_note):'')+'">'+fmt(inv.market_price)+'</span>'
       :(prod&&prod.market_price?fmt(prod.market_price):'<span style="color:var(--text3)">-</span>');
+    var lowOther='';var lm=inv.market_lowest_by_lang;
+    if(lm){lowOther=Object.keys(lm).filter(function(l){return l!==inv.language&&lm[l][inv.condition];}).map(function(l){return '\n'+(MP_LANG_LABEL[l]||l)+' '+inv.condition+': '+fmt(lm[l][inv.condition][0])+' ('+lm[l][inv.condition][1]+')';}).join('');}
+    var lowDif=(inv.market_lowest_price>0&&inv.sale_price>0)?(inv.sale_price/inv.market_lowest_price-1)*100:null;
     var lowCell=inv.market_lowest_price!=null&&inv.market_lowest_price!==''
-      ?'<span title="Menor anuncio na Liga ('+(inv.market_lowest_count||0)+' oferta(s) '+mpEsc((inv.condition||'')+' '+(inv.language||''))+')'+(inv.market_lowest_at?' em '+new Date(inv.market_lowest_at).toLocaleString('pt-BR'):'')+'">'+fmt(inv.market_lowest_price)+'</span>'
+      ?'<span title="Menor anuncio na Liga: '+(inv.market_lowest_count||0)+' oferta(s) '+mpEsc((inv.condition||'')+' '+(inv.language||''))+(inv.market_lowest_at?' em '+new Date(inv.market_lowest_at).toLocaleString('pt-BR'):'')+mpEsc(lowOther)+'">'+fmt(inv.market_lowest_price)+'</span>'
+        +(lowDif==null?'':'<br><span style="font-size:11px;font-weight:600;color:'+(lowDif>0?'var(--danger)':'var(--success)')+'">'+(lowDif>0?'+':'')+lowDif.toFixed(0)+'%</span>')
       :(inv.market_lowest_at?'<span style="color:var(--text3)" title="Sem oferta nessa condicao e idioma">sem oferta</span>':'<span style="color:var(--text3)">-</span>');
     var marketQtyCell=inv.market_sold_qty!=null?inv.market_sold_qty:'<span style="color:var(--text3)">-</span>';
     var extrasBadge=inv.extras?'<span style="font-size:10px;background:#F3E8FF;color:#6B21A8;padding:1px 6px;border-radius:10px;font-weight:600;margin-left:4px">'+inv.extras+'</span>':''; var invLiga=invLigaUrl(inv); var ligaLink=invLiga?'<a href="'+invLiga+'" target="_blank" style="font-size:11px;color:var(--blue);margin-left:4px" title="'+(inv.liga_url?'Ver na Liga Pokemon':'Buscar na Liga Pokemon')+'"><i class="ti ti-external-link"></i></a>':''; var statusClass=inv.status==='Reservado'?'badge-mp':inv.status==='Em estoque'?'badge-nosale':inv.status==='A Caminho'?'badge-lp':isCollectionStatus(inv.status)?'badge-jp':inv.status==='Comodato'?'badge-comodato':'badge-nm';
@@ -6402,7 +6406,7 @@ function zrLigaBookmarklet(){
       }
       return 'ok';
     }
-    var tag=night?'<br><span style="opacity:.75">Modo noite: deixe esta aba na frente e o PC ligado.</span>':'';
+    var tag=night?'<br><span style="opacity:.75">Menor da Liga: deixe esta aba aberta ate terminar.</span>':'';
     // 1a passada: todas as cartas (menor anuncio sempre; ultima venda enquanto o limite deixar)
     for(var k=0;k<items.length;k++){
       var it=items[k],res=newRes(it);
@@ -6412,7 +6416,7 @@ function zrLigaBookmarklet(){
         if(!pg.ok){res.note='Liga nao respondeu';res.lowest_note='Liga nao respondeu';}
         else{
           lowest(it,pg,res);
-          var e=edition(it,pg,res);
+          var e=night?null:edition(it,pg,res);
           if(e&&await sales(it,e,res)==='limit'){
             if(!night){
               var left=items.length-k;
@@ -6441,7 +6445,7 @@ function zrLigaBookmarklet(){
       pending.shift();send(r2);
     }
     try{if(!op.closed)op.postMessage({type:'zr-done',count:results.length,night:!!night},origin);}catch(e){}
-    finish('Concluido: '+items.length+' cartas.'+(night?' Menor anuncio: '+nLow+' · ultima venda: '+nSales+'.':'')+(op.closed?'<br>A aba do ZeraoraTCG foi fechada; copie os resultados e cole la.':(night?' Ja esta gravado no estoque.':' Revise no ZeraoraTCG.')));
+    finish('Concluido: '+items.length+' cartas.'+(night?' Menor anuncio lido em '+nLow+'.':'')+(op.closed?'<br>A aba do ZeraoraTCG foi fechada; copie os resultados e cole la.':(night?' Ja esta gravado no estoque.':' Revise no ZeraoraTCG.')));
   }
   say('Aguardando a lista de cartas do ZeraoraTCG...');
   window.addEventListener('message',function(ev){
@@ -6518,15 +6522,16 @@ function mpOpenLowest(id){
 async function mpStartNight(){
   var items=mpBuildJob(0,true);
   if(!items.length){showToast('Nenhuma carta disponivel com link da Liga','error');return;}
-  if(!confirm('Atualizar as '+items.length+' cartas durante a noite?\n\n'
-    +'- O menor anuncio de todas fica pronto em cerca de '+Math.ceil(items.length*2.5/60)+' min.\n'
-    +'- A ultima venda respeita o limite da Liga (200 a cada 4 horas): o favorito espera sozinho e continua. Pode levar ate ~14 h para passar por todas; comeca pelas mais desatualizadas.\n'
-    +'- Tudo e gravado direto no estoque (sem tela de aprovacao).\n\n'
-    +'Depois de clicar no favorito: deixe a aba da Liga na frente, esta aba aberta e o PC ligado na tomada.'))return;
+  var pages=new Set(items.map(function(i){return i.url;})).size;
+  if(!confirm('Buscar o menor anuncio da Liga para '+items.length+' cartas ('+pages+' paginas)?\n\n'
+    +'- Mesma condicao, idioma e extras de cada carta, mais o quadro por idioma e condicao.\n'
+    +'- Nao usa o historico de vendas, entao nao tem o limite de 200 da Liga.\n'
+    +'- Leva cerca de '+Math.ceil(pages*2.5/60)+' min e grava direto no estoque (sem aprovacao).\n\n'
+    +'Depois de clicar no favorito, deixe as duas abas abertas ate terminar.'))return;
   mpJob=items;mpRunning=true;mpReceived=0;mpNight=true;mpNightStats={low:0,sales:0,err:0};
   var w=window.open('https://www.ligapokemon.com.br/','zrLiga');
   if(!w){showToast('O navegador bloqueou a nova aba. Permita pop-ups para este site.','error');return;}
-  mpSetStatus('Modo noite: Liga aberta em outra aba. Nela, clique no favorito "Atualizar ZeraoraTCG" e pode ir dormir.');
+  mpSetStatus('Menor da Liga: Liga aberta em outra aba. Nela, clique no favorito "Atualizar ZeraoraTCG".');
 }
 
 // Grava um resultado direto no estoque (modo noite)
@@ -6574,7 +6579,7 @@ window.addEventListener('message',function(ev){
     mpReceived++;
     if(d.night&&mpNightStats){
       mpApplyDirect(d.result);
-      mpSetStatus('Modo noite: menor anuncio '+mpNightStats.low+' · ultima venda '+mpNightStats.sales+' de '+(mpJob?mpJob.length:'?')+' cartas'+(mpNightStats.err?' · '+mpNightStats.err+' erros':'')+'. Pode deixar rodando.');
+      mpSetStatus('Menor da Liga: '+mpReceived+' de '+(mpJob?mpJob.length:'?')+' cartas'+(mpNightStats.err?' · '+mpNightStats.err+' erros':'')+'...');
       if(mpReceived%50===0)renderInventory();
       return;
     }
@@ -6583,8 +6588,8 @@ window.addEventListener('message',function(ev){
   }else if(d.type==='zr-done'){
     if(d.night&&mpNightStats){
       mpRunning=false;mpJob=null;renderInventory();
-      mpSetStatus('Modo noite concluido em '+new Date().toLocaleString('pt-BR')+': menor anuncio '+mpNightStats.low+' · ultima venda '+mpNightStats.sales+(mpNightStats.err?' · '+mpNightStats.err+' erros':'')+'. Ja esta no estoque.');
-      showToast('Atualizacao noturna concluida');return;
+      mpSetStatus('Menor da Liga concluido em '+new Date().toLocaleString('pt-BR')+': '+mpNightStats.low+' cartas lidas'+(mpNightStats.err?' · '+mpNightStats.err+' erros':'')+'. Ja esta no estoque (coluna Menor Liga).');
+      showToast('Menor da Liga atualizado');return;
     }
     mpRunning=false;mpJob=null;
     mpSetStatus('Concluido: '+mpReceived+' cartas. Revise e aprove abaixo.');
