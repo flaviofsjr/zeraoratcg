@@ -6421,7 +6421,7 @@ function zrLigaBookmarklet(){
       });
       return {int:intp,dec:dec};
     }
-    var pgCss={css:{},sprite:null},pgPix=null;
+    var pgCss={css:{},sprite:null},pgPix=null,injOK=true;
     function cellDigit(k){
       if(!k)return null;
       if(glyph[k]!=null)return glyph[k];
@@ -6466,12 +6466,16 @@ function zrLigaBookmarklet(){
           var sc=0;Object.keys(means).forEach(function(x){if(cnt[x])sc+=Math.abs(sum[x]/cnt[x]-means[x]);});
           sols.push({a:Object.assign({},asg),sc:sc});return;
         }
-        if(j<newAt[i].length){var k=newAt[i][j];for(var d=0;d<10;d++){asg[k]=String(d);rec(i,j+1);}delete asg[k];return;}
+        if(j<newAt[i].length){var k=newAt[i][j];for(var d=0;d<10;d++){var D=String(d);if(INJ&&used(D))continue;asg[k]=D;rec(i,j+1);delete asg[k];}return;}
         var v=val(offs[i]);
         if(v<0||(i>0&&v+0.001<vals[i-1]))return; // zero a esquerda ou quebrou a ordem
         vals[i]=v;rec(i+1,0);
       }
+      // cada digito tem um simbolo proprio na pagina: primeiro tenta assim; se nada servir, solta a regra
+      var INJ=injOK,usedG={};Object.keys(glyph).forEach(function(k){usedG[glyph[k]]=1;});
+      var used=function(D){if(usedG[D])return true;for(var q in asg)if(asg[q]===D)return true;return false;};
       rec(0,0);
+      if(!sols.length&&nodes<=LIM){INJ=false;nodes=0;asg={};rec(0,0);}
       if(!sols.length||nodes>LIM||sols.length>400)return;
       var best=Math.min.apply(null,sols.map(function(x){return x.sc;}));
       var ok=sols.filter(function(x){return x.sc<=best+0.02;});
@@ -6504,6 +6508,10 @@ function zrLigaBookmarklet(){
             sols.push({v:v,a:Object.assign({},asg)});
           }
           if(!sols.length)continue;
+          // um simbolo por digito: descarta o que repete digito de outro simbolo (se sobrar alguma)
+          var usedL={};Object.keys(glyph).forEach(function(k){usedL[glyph[k]]=1;});
+          var inj=sols.filter(function(z){var seen={};return U.every(function(k){var d=z.a[k];if(usedL[d]||seen[d])return false;seen[d]=1;return true;});});
+          if(injOK&&inj.length)sols=inj;
           U.forEach(function(k){var dg=sols[0].a[k];if(sols.every(function(z){return z.a[k]===dg;})){glyph[k]=dg;changed=true;}});
           if(sols.every(function(z){return z.v===sols[0].v;})){s._v=sols[0].v;changed=true;}
         }
@@ -6512,16 +6520,61 @@ function zrLigaBookmarklet(){
     }
     // Faixa possivel de cada oferta (digito desconhecido = 0..9), apertada pela ordem das ofertas
     function ranges(live){
+      var usedR={};Object.keys(glyph).forEach(function(k){usedR[glyph[k]]=1;});
+      var free=injOK?'0123456789'.split('').filter(function(d){return !usedR[d];}):'0123456789'.split('');if(!free.length)free=['0','9'];
+      var dmin=free[0],dmax=free[free.length-1],fmin=(free.filter(function(d){return d!=='0';})[0])||'1';
       var R=live.map(function(s){
         if(s._v!=null)return [s._v,s._v];
         var tk=tokens(s);if(!tk||!tk.int.length)return [0,1e9];
-        var lo='',hi='';tk.int.forEach(function(k){var d=k?glyph[k]:null;lo+=d!=null?d:'0';hi+=d!=null?d:'9';});
-        var ld='',hd='';tk.dec.forEach(function(k){var d=k?glyph[k]:null;ld+=d!=null?d:'0';hd+=d!=null?d:'9';});
+        var lo='',hi='';tk.int.forEach(function(k,ix){var d=k?glyph[k]:null;lo+=d!=null?d:(ix===0&&tk.int.length>1?fmin:dmin);hi+=d!=null?d:dmax;});
+        var ld='',hd='';tk.dec.forEach(function(k){var d=k?glyph[k]:null;ld+=d!=null?d:dmin;hd+=d!=null?d:dmax;});
         return [parseFloat(lo+'.'+(ld||'0')),parseFloat(hi+'.'+(hd||'0'))];
       });
       for(var i=1;i<R.length;i++)R[i][0]=Math.max(R[i][0],R[i-1][0]);
       for(i=R.length-2;i>=0;i--)R[i][1]=Math.min(R[i][1],R[i+1][1]);
-      live.forEach(function(s,i){s._lo=R[i][0];s._hi=R[i][1];});
+      if(injOK){try{var P2=propagate(live,R,free);if(P2)R=P2;}catch(e){}}
+      live.forEach(function(s,i){s._lo=R[i][0];s._hi=R[i][1];if(s._v==null&&R[i][0]===R[i][1]&&R[i][0]>0&&R[i][1]<1e8)s._v=R[i][0];});
+    }
+    // Aperta as faixas: cada simbolo desconhecido so pode ser um digito ainda livre, diferente dos outros simbolos.
+    // Repete: faixa de cada oferta (testando os digitos possiveis) -> ordem das ofertas -> corta digitos impossiveis.
+    function propagate(live,R0,free){
+      var R=R0.map(function(r){return [r[0],r[1]];}),dom={},info=[];
+      live.forEach(function(s,i){
+        if(s._v!=null){info.push(null);return;}
+        var tk=tokens(s);if(!tk||!tk.int.length||tk.int.concat(tk.dec).some(function(k){return !k;})){info.push(null);return;}
+        var U=[];tk.int.concat(tk.dec).forEach(function(k){if(glyph[k]==null&&U.indexOf(k)<0){U.push(k);if(!dom[k])dom[k]=free.slice();}});
+        info.push(U.length&&U.length<=4?{tk:tk,U:U}:null);
+      });
+      for(var it=0;it<10;it++){
+        var changed=false,keep={};
+        for(var i=0;i<live.length;i++){
+          var I=info[i];if(!I)continue;
+          var lo=1e9,hi=-1,asg={},seen={},ok={};I.U.forEach(function(k){ok[k]={};});
+          var lb=i>0?R[i-1][0]:-1,ub=i<R.length-1?R[i+1][1]:1e9,n=0;
+          (function rec(j){
+            if(++n>20000)return;
+            if(j===I.U.length){
+              var d=function(k){return glyph[k]!=null?glyph[k]:asg[k];};
+              var ip=I.tk.int.map(d).join(''),dp=I.tk.dec.map(d).join('');
+              if(ip.length>1&&ip[0]==='0')return;
+              var v=parseFloat(ip+'.'+(dp||'0'));
+              if(v+0.001<lb||v-0.001>ub)return;
+              if(v<lo)lo=v;if(v>hi)hi=v;I.U.forEach(function(k){ok[k][asg[k]]=1;});return;
+            }
+            var k=I.U[j];dom[k].forEach(function(D){if(seen[D])return;seen[D]=1;asg[k]=D;rec(j+1);delete asg[k];seen[D]=0;});
+          })(0);
+          if(n>20000)continue;
+          if(hi<0)return null; // contradicao: regra nao vale nesta pagina
+          if(lo>R[i][0]){R[i][0]=lo;changed=true;}
+          if(hi<R[i][1]){R[i][1]=hi;changed=true;}
+          I.U.forEach(function(k){var nd=dom[k].filter(function(D){return ok[k][D];});if(nd.length<dom[k].length){dom[k]=nd;changed=true;}});
+        }
+        for(i=1;i<R.length;i++)if(R[i-1][0]>R[i][0]){R[i][0]=R[i-1][0];changed=true;}
+        for(i=R.length-2;i>=0;i--)if(R[i+1][1]<R[i][1]){R[i][1]=R[i+1][1];changed=true;}
+        if(Object.keys(dom).some(function(k){return !dom[k].length;}))return null;
+        if(!changed)break;
+      }
+      return R;
     }
     async function page(url){
       if(!(url in pageCache)){
@@ -6534,6 +6587,9 @@ function zrLigaBookmarklet(){
           glyph={};
           pgCss=parseCss(h);pgPix=pgCss.sprite?await loadPix(pgCss.sprite):null;
           var live=stock.filter(function(s){return +s.sellType===1;}).sort(function(a,b){return (+a.p)-(+b.p);});
+          // a Liga usa um simbolo por digito; se a pagina tiver mais de 10 simbolos, nao conta com isso
+          var symSet={};live.forEach(function(s){var tk=tokens(s);if(tk)tk.int.concat(tk.dec).forEach(function(k){if(k)symSet[k]=1;});});
+          injOK=Object.keys(symSet).length<=10;
           // 1) aprende com o menor e o maior de cada variacao (cards_editions.price)
           var groups=[];
           (eds||[]).forEach(function(e){
