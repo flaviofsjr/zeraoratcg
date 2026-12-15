@@ -1,0 +1,36 @@
+name: Teste de acesso à Liga
+on: workflow_dispatch
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Página da carta via HTTP simples
+        run: |
+          URL='https://www.ligapokemon.com.br/?view=cards/card&card=Mew%20ex%20(185C%2F151)&ed=151C&num=185C'
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+          code=$(curl -sS -L -A "$UA" -H 'Accept-Language: pt-BR,pt;q=0.9' -o page.html -w '%{http_code}' "$URL" || true)
+          echo "status=$code bytes=$(wc -c < page.html)"
+          echo "cards_stock: $(grep -c 'cards_stock' page.html)"
+          echo "cards_editions: $(grep -c 'cards_editions' page.html)"
+          echo "cloudflare_challenge: $(grep -ciE 'cf-chl|challenge-platform|Just a moment' page.html)"
+          grep -oE 'var cards_stock *= *\[.{0,400}' page.html | head -c 600 || true
+      - name: Página da carta via navegador (Playwright)
+        run: |
+          npm i --no-save playwright@1.49.1 >/dev/null 2>&1
+          npx playwright install --with-deps chromium >/dev/null 2>&1
+          cat > p.mjs <<'EOF'
+          import { chromium } from 'playwright';
+          const b = await chromium.launch();
+          const pg = await b.newPage({ locale: 'pt-BR' });
+          const r = await pg.goto('https://www.ligapokemon.com.br/?view=cards/card&card=Mew%20ex%20(185C%2F151)&ed=151C&num=185C', { waitUntil: 'domcontentloaded', timeout: 60000 });
+          await pg.waitForTimeout(5000);
+          const info = await pg.evaluate(() => ({
+            title: document.title,
+            stock: typeof cards_stock !== 'undefined' ? cards_stock.length : null,
+            sample: typeof cards_stock !== 'undefined' ? cards_stock.slice(0, 3) : null,
+          }));
+          console.log('status', r && r.status(), JSON.stringify(info));
+          await b.close();
+          EOF
+          node p.mjs
