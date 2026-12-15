@@ -6626,6 +6626,8 @@ window.addEventListener('message',function(ev){
 });
 
 async function mpSaveResults(list){
+  // diagnostico temporario do campo de preco (ver MP_LOWEST_DIAG)
+  list.forEach(function(x){if(x&&x.debug)sb.from('market_price_proposals').insert({user_id:currentUser.id,inventory_id:x.inventory_id,note:x.debug,status:'debug'}).then(function(){});});
   var rows=list.filter(function(x){return x&&x.inventory_id;}).map(function(x){
     return {user_id:currentUser.id,inventory_id:x.inventory_id,last_price:x.last_price,last_sale_date:x.last_sale_date,sold_12m:x.sold_12m,recent_qty:x.recent_qty,recent_avg:x.recent_avg,note:x.note||null,status:'pendente',
       lowest_price:x.lowest_price==null?null:x.lowest_price,lowest_count:x.lowest_count==null?null:x.lowest_count,lowest_by_lang:x.lowest_by_lang||null,lowest_note:x.lowest_note||null};
