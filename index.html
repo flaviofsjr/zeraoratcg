@@ -6345,6 +6345,7 @@ function zrLigaBookmarklet(){
     var LC={1:'DE',2:'EN',3:'ES',4:'FR',5:'IT',6:'JP',7:'KO',8:'PT-BR',10:'CH',11:'PT/EN',12:'CH'};
     var QC={1:'M',2:'NM',3:'SP',4:'MP',5:'HP',6:'D'};
     var LM={'PT-BR':[8,11],'PT':[8,11],'EN':[2],'JP':[6],'CH':[10,12],'FR':[4],'ES':[3],'DE':[1],'IT':[5],'KO':[7],'KR':[7]};
+    var nDbg=0;
     var newRes=function(it){return {inventory_id:it.id,lowest_price:null,lowest_count:null,lowest_by_lang:null,lowest_note:'',has_lowest:false};};
     // Grava direto no banco (funcao liga_ingest com a chave do usuario). Se falhar, a aba do site grava como antes.
     var buf=[],nSaved=0,directOk=!!(ingest&&ingest.key);
@@ -6530,6 +6531,9 @@ function zrLigaBookmarklet(){
           });
           live.forEach(function(s){if(s._v!=null)stats.decoded++;});
           ranges(live);
+          live.forEach(function(s){var tk=tokens(s);s._tk=tk?tk.int.concat(['V'],tk.dec).map(function(k){return k?(glyph[k]!=null?glyph[k]:'?'):'x';}).join(''):null;});
+          pg.dbg={sprite:pgCss.sprite,cells:Object.keys(pgCss.css).length,eds:(eds||[]).map(function(e){return {id:e.id,teap:e.teap,num:e.num,price:e.price};}),nGroups:groups.length,
+            groups:groups.map(function(G){return {n:G.g.length,m:G.m,first:G.g[0]&&G.g[0].p,anchor0:G.g[0]&&G.g[0]._anchor};})};
           saveG();
         }
         pageCache[url]=pg;
@@ -6562,6 +6566,8 @@ function zrLigaBookmarklet(){
       if(f0._v!=null){res.lowest_price=f0._v;}
       else if(tight(f0)){res.lowest_price=Math.round((f0._lo+f0._hi)/2*100)/100;res.lowest_approx=true;res.lowest_note='Aproximado: entre R$ '+f0._lo.toFixed(2)+' e R$ '+f0._hi.toFixed(2);}
       else{
+        if(nDbg<6&&pg.dbg){nDbg++;res.debug=Object.assign({url:it.url,item:{lang:it.lang,q:it.q,extras:it.extras,num:it.num}},pg.dbg,{
+          stock:pg.stock.slice(0,30).map(function(s){return {p:s.p,ed:s.idEdicao,num:s.num,lang:s.idioma,q:s.qualid,x:s.extras,st:s.sellType,gr:s.is_graded,plain:s.precoFinal||s.preco||null,v:s._v,anc:s._anchor,tk:s._tk,css:s.precoCss?String(s.precoCss).slice(0,120):null};})});}
         var nxt=pickL.filter(function(s){return s._v!=null;})[0];
         res.lowest_note='Nao consegui ler o preco da oferta mais barata'+(nxt?'; a proxima legivel custa R$ '+nxt._v.toFixed(2):'');
       }
