@@ -927,6 +927,7 @@ tr:hover td{background:var(--bg2)}
       <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
         <button class="btn-primary" style="width:auto" onclick="mpStartRun()"><i class="ti ti-player-play"></i> Iniciar atualização</button>
         <button class="btn-primary" style="width:auto;background:#1e293b" onclick="mpStartNight()" title="Menor anuncio na Liga de todas as cartas, inclusive colecoes; sem limite de consultas; grava direto no estoque"><i class="ti ti-coin"></i> Atualizar menor da Liga (todas)</button>
+        <button class="btn-secondary" style="width:auto" onclick="mpStartNight(100)" title="Teste: menor anuncio das 100 cartas de maior preco de venda (~4 min)"><i class="ti ti-flask"></i> Testar: 100 mais caras</button>
         <button class="btn-secondary" style="width:auto" onclick="mpStartRun(10)" title="Roda só 10 cartas, misturando idiomas e condições"><i class="ti ti-flask"></i> Testar com 10 cartas</button>
         <span id="mpStatus" style="color:var(--text2)"></span>
       </div>
@@ -6519,8 +6520,13 @@ function mpOpenLowest(id){
 }
 
 // Modo noite: todas as cartas (inclusive colecoes), grava direto no estoque, espera o limite da Liga sozinho
-async function mpStartNight(){
+async function mpStartNight(top){
   var items=mpBuildJob(0,true);
+  if(top){
+    // Teste: as N cartas de maior preco de venda
+    var price={};inventory.forEach(function(i){price[i.id]=parseFloat(i.sale_price)||0;});
+    items=items.slice().sort(function(a,b){return price[b.id]-price[a.id];}).slice(0,top);
+  }
   if(!items.length){showToast('Nenhuma carta disponivel com link da Liga','error');return;}
   var pages=new Set(items.map(function(i){return i.url;})).size;
   if(!confirm('Buscar o menor anuncio da Liga para '+items.length+' cartas ('+pages+' paginas)?\n\n'
