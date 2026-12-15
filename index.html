@@ -940,6 +940,16 @@ tr:hover td{background:var(--bg2)}
   </div>
 </div>
 
+<!-- MODAL HISTORICO DO MENOR DA LIGA -->
+<div class="modal-bg" id="ligaHistModal">
+  <div class="modal" style="max-width:720px">
+    <h3 id="ligaHistTitle">Histórico</h3>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:6px">Menor anúncio na Liga na mesma condição, idioma e extras, por dia em que a atualização rodou. Linha tracejada = seu preço de venda.</div>
+    <div id="ligaHistBody"></div>
+    <div class="modal-actions"><button class="btn-secondary" onclick="closeModal('ligaHistModal')">Fechar</button></div>
+  </div>
+</div>
+
 <!-- MODAL DIVIDIR ESTOQUE -->
 <div class="modal-bg" id="splitInvModal">
   <div class="modal">
@@ -3863,7 +3873,7 @@ function selectWishlistProduct(id){
 }
 
 function loadAll(){
-  Promise.all([loadPurchases(),loadInventory(),loadSales(),loadProfile(),loadProducts(),loadExpenses(),loadSuppliers(),loadCustomers(),loadWishlist(),loadPersonalCollections(),loadStockSnapshots(),loadShipments(),loadOrderRequests(),cashInit()]).then(function(){updateSupplierFilter();renderSales();renderPurchases();renderInventory();loadDashboard();renderStockEvolution();saveDailySnapshot();renderShipments();});
+  Promise.all([loadPurchases(),loadInventory(),loadSales(),loadProfile(),loadProducts(),loadExpenses(),loadSuppliers(),loadCustomers(),loadWishlist(),loadPersonalCollections(),loadStockSnapshots(),loadShipments(),loadOrderRequests(),cashInit()]).then(function(){updateSupplierFilter();renderSales();renderPurchases();renderInventory();loadDashboard();renderStockEvolution();saveDailySnapshot();renderShipments();setTimeout(function(){loadLigaTrend().then(function(){if(Object.keys(LIGA_TREND).length)renderInventory();});},800);});
 }
 
 // ==================== COLECAO PESSOAL (FICHARIO) ====================
@@ -4697,8 +4707,9 @@ function renderInventory(){
     if(lm){lowOther=Object.keys(lm).filter(function(l){return l!==inv.language&&lm[l][inv.condition]&&lm[l][inv.condition][0]!=null;}).map(function(l){return '\n'+(MP_LANG_LABEL[l]||l)+' '+inv.condition+': '+fmt(lm[l][inv.condition][0])+' ('+lm[l][inv.condition][1]+')';}).join('');}
     var lowDif=(inv.market_lowest_price>0&&inv.sale_price>0)?(inv.sale_price/inv.market_lowest_price-1)*100:null;
     var lowCell=inv.market_lowest_price!=null&&inv.market_lowest_price!==''
-      ?'<span title="Menor anuncio na Liga: '+(inv.market_lowest_count||0)+' oferta(s) '+mpEsc((inv.condition||'')+' '+(inv.language||''))+(inv.market_lowest_at?' em '+new Date(inv.market_lowest_at).toLocaleString('pt-BR'):'')+mpEsc(lowOther)+'">'+fmt(inv.market_lowest_price)+'</span>'
-        +(lowDif==null?'':'<br><span style="font-size:11px;font-weight:600;color:'+(lowDif>0?'var(--danger)':'var(--success)')+'">'+(lowDif>0?'+':'')+lowDif.toFixed(0)+'%</span>')
+      ?'<span style="cursor:pointer;text-decoration:underline dotted" onclick="mpShowHistory(\''+inv.id+'\')" title="Menor anuncio na Liga: '+(inv.market_lowest_count||0)+' oferta(s) '+mpEsc((inv.condition||'')+' '+(inv.language||''))+(inv.market_lowest_at?' em '+new Date(inv.market_lowest_at).toLocaleString('pt-BR'):'')+mpEsc(lowOther)+'\nClique para ver o historico">'+fmt(inv.market_lowest_price)+'</span>'
+        +(lowDif==null?'':'<br><span style="font-size:11px;font-weight:600;color:'+(lowDif>0?'var(--danger)':'var(--success)')+'" title="Seu preco de venda vs o menor da Liga">'+(lowDif>0?'+':'')+lowDif.toFixed(0)+'%</span>')
+        +ligaTrendHtml(inv)
       :(inv.market_lowest_at?(inv.market_lowest_count>0?'<span style="color:var(--text3)" title="'+inv.market_lowest_count+' oferta(s) nessa condicao e idioma, mas o preco da mais barata nao foi lido">nao lido</span>':'<span style="color:var(--text3)" title="Sem oferta nessa condicao e idioma">sem oferta</span>'):'<span style="color:var(--text3)">-</span>');
     var extrasBadge=inv.extras?'<span style="font-size:10px;background:#F3E8FF;color:#6B21A8;padding:1px 6px;border-radius:10px;font-weight:600;margin-left:4px">'+inv.extras+'</span>':''; var invLiga=invLigaUrl(inv); var ligaLink=invLiga?'<a href="'+invLiga+'" target="_blank" style="font-size:11px;color:var(--blue);margin-left:4px" title="'+(inv.liga_url?'Ver na Liga Pokemon':'Buscar na Liga Pokemon')+'"><i class="ti ti-external-link"></i></a>':''; var statusClass=inv.status==='Reservado'?'badge-mp':inv.status==='Em estoque'?'badge-nosale':inv.status==='A Caminho'?'badge-lp':isCollectionStatus(inv.status)?'badge-jp':inv.status==='Comodato'?'badge-comodato':'badge-nm';
     var statusLabel=inv.status||'A venda';
@@ -6485,6 +6496,8 @@ function zrLigaBookmarklet(){
       var sx=same.filter(okXs);var pickL=sx.length?sx:same;
       if(!pickL.length){res.lowest_note='Nenhuma oferta nessa condicao e idioma ('+stk.length+' ofertas no total)';return;}
       res.lowest_count=pickL.length;
+      res.lowest_2=pickL[1]&&pickL[1]._v!=null?pickL[1]._v:null;
+      res.lowest_3=pickL[2]&&pickL[2]._v!=null?pickL[2]._v:null;
       if(pickL[0]._v!=null){res.lowest_price=pickL[0]._v;}
       else{
         var nxt=pickL.filter(function(s){return s._v!=null;})[0];
@@ -6566,6 +6579,58 @@ async function mpStart(top){
   mpSetStatus('Liga aberta em outra aba. Nela, clique no favorito "Atualizar ZeraoraTCG".');
 }
 
+// ---- Historico do menor da Liga (tabela liga_price_history, um registro por carta/idioma/condicao/extras por dia)
+var LIGA_TREND={};
+function ligaKey(i){return [String(i.name||'').trim().toLowerCase(),i.language||'',i.condition||'',i.extras||''].join('|');}
+function ligaToday(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function mpSaveHistory(inv,res){
+  if(!inv||!currentUser)return Promise.resolve();
+  var row={user_id:currentUser.id,card_key:ligaKey(inv),name:inv.name,language:inv.language||null,condition:inv.condition||null,extras:inv.extras||null,day:ligaToday(),
+    lowest_price:res.lowest_price,second_price:res.lowest_2==null?null:res.lowest_2,third_price:res.lowest_3==null?null:res.lowest_3,offer_count:res.lowest_count,updated_at:new Date().toISOString()};
+  return sb.from('liga_price_history').upsert(row,{onConflict:'user_id,card_key,day'}).then(function(){});
+}
+function loadLigaTrend(){
+  if(!currentUser)return Promise.resolve();
+  return sb.from('liga_price_trend').select('card_key,day,lowest_price,price_7d,price_30d,days').eq('user_id',currentUser.id).then(function(r){
+    if(r.error){console.warn('liga_price_trend:',r.error.message);return;}
+    var m={};(r.data||[]).forEach(function(t){m[t.card_key]=t;});LIGA_TREND=m;
+  });
+}
+function ligaTrendHtml(inv){
+  var t=LIGA_TREND[ligaKey(inv)];if(!t||!(t.lowest_price>0))return '';
+  var part=function(lbl,old){if(!(old>0))return '';var d=(t.lowest_price/old-1)*100;return '<span style="color:'+(d>0.5?'var(--success)':d<-0.5?'var(--danger)':'var(--text3)')+'">'+lbl+' '+(d>0?'+':'')+d.toFixed(0)+'%</span>';};
+  var a=[part('7d',t.price_7d),part('30d',t.price_30d)].filter(Boolean);
+  return a.length?'<br><span style="font-size:10px">'+a.join(' · ')+'</span>':'';
+}
+// Grafico do historico de uma carta (abre ao clicar no preco da coluna Menor Liga)
+function mpShowHistory(id){
+  var inv=invById(id)||inventory.filter(function(i){return i.id===id;})[0];if(!inv)return;
+  var md=document.getElementById('ligaHistModal');
+  document.getElementById('ligaHistTitle').textContent=inv.name+' · '+(inv.language||'')+' · '+(inv.condition||'')+(inv.extras?' · '+inv.extras:'');
+  var box=document.getElementById('ligaHistBody');box.innerHTML='<div style="color:var(--text3);padding:20px">Carregando...</div>';
+  openModal('ligaHistModal');
+  sb.from('liga_price_history').select('day,lowest_price,second_price,third_price,offer_count').eq('user_id',currentUser.id).eq('card_key',ligaKey(inv)).order('day').then(function(r){
+    var rows=(r.data||[]).filter(function(x){return x.lowest_price!=null;});
+    if(!rows.length){box.innerHTML='<div style="color:var(--text3);padding:20px">Ainda sem histórico para esta carta.</div>';return;}
+    var W=640,H=220,P=36,vals=rows.map(function(x){return +x.lowest_price;});
+    if(inv.sale_price>0)vals=vals.concat([+inv.sale_price]);
+    var mn=Math.min.apply(null,vals),mx=Math.max.apply(null,vals);if(mx===mn){mx+=1;mn=Math.max(0,mn-1);}
+    var t0=new Date(rows[0].day).getTime(),t1=new Date(rows[rows.length-1].day).getTime();if(t1===t0)t1=t0+86400000;
+    var X=function(d){return P+(new Date(d).getTime()-t0)/(t1-t0)*(W-2*P);},Y=function(v){return H-P-(v-mn)/(mx-mn)*(H-2*P);};
+    var pts=rows.map(function(x){return X(x.day).toFixed(1)+','+Y(+x.lowest_price).toFixed(1);}).join(' ');
+    var sale=inv.sale_price>0?'<line x1="'+P+'" x2="'+(W-P)+'" y1="'+Y(+inv.sale_price)+'" y2="'+Y(+inv.sale_price)+'" stroke="#B9B5A8" stroke-dasharray="4 4"/><text x="'+(W-P)+'" y="'+(Y(+inv.sale_price)-4)+'" text-anchor="end" font-size="11" fill="#888">seu preço '+fmt(inv.sale_price)+'</text>':'';
+    var dots=rows.map(function(x){return '<circle cx="'+X(x.day).toFixed(1)+'" cy="'+Y(+x.lowest_price).toFixed(1)+'" r="3" fill="#E8B422"><title>'+mpFmtDay(x.day)+': '+fmt(x.lowest_price)+' ('+(x.offer_count||0)+' ofertas)</title></circle>';}).join('');
+    var svg='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;font-family:Inter,sans-serif">'
+      +'<text x="'+P+'" y="'+(P-14)+'" font-size="11" fill="#888">'+fmt(mx)+'</text><text x="'+P+'" y="'+(H-P+14)+'" font-size="11" fill="#888">'+fmt(mn)+'</text>'
+      +'<text x="'+(W-P)+'" y="'+(H-6)+'" text-anchor="end" font-size="11" fill="#888">'+mpFmtDay(rows[rows.length-1].day)+'</text><text x="'+P+'" y="'+(H-6)+'" font-size="11" fill="#888">'+mpFmtDay(rows[0].day)+'</text>'
+      +sale+'<polyline points="'+pts+'" fill="none" stroke="#E8B422" stroke-width="2"/>'+dots+'</svg>';
+    var tbl='<table style="width:100%;font-size:12px;margin-top:8px"><thead><tr><th>Dia</th><th>Menor</th><th>2º</th><th>3º</th><th>Ofertas</th></tr></thead><tbody>'
+      +rows.slice().reverse().slice(0,30).map(function(x){return '<tr><td>'+mpFmtDay(x.day)+'</td><td><b>'+fmt(x.lowest_price)+'</b></td><td>'+(x.second_price!=null?fmt(x.second_price):'-')+'</td><td>'+(x.third_price!=null?fmt(x.third_price):'-')+'</td><td>'+(x.offer_count||0)+'</td></tr>';}).join('')+'</tbody></table>';
+    box.innerHTML=svg+tbl;
+  });
+}
+function mpFmtDay(d){var p=String(d).slice(0,10).split('-');return p[2]+'/'+p[1]+'/'+p[0].slice(2);}
+
 // Grava um resultado direto no estoque
 function mpApply(res){
   if(!res||!res.inventory_id||!res.has_lowest)return Promise.resolve();
@@ -6574,7 +6639,7 @@ function mpApply(res){
     if(r.error){if(mpStats)mpStats.err++;return;}
     if(mpStats)mpStats.ok++;
     var l=inventory.filter(function(i){return i.id===res.inventory_id;})[0];
-    if(l){Object.assign(l,pl);clearTimeout(mpRenderT);mpRenderT=setTimeout(renderInventory,1500);}
+    if(l){Object.assign(l,pl);clearTimeout(mpRenderT);mpRenderT=setTimeout(renderInventory,1500);return mpSaveHistory(l,res);}
   });
 }
 
@@ -6591,8 +6656,9 @@ window.addEventListener('message',function(ev){
     mpSetStatus('Menor da Liga: '+mpReceived+' de '+(mpJob?mpJob.length:'?')+' cartas'+(mpStats&&mpStats.err?' · '+mpStats.err+' erros':'')+'...');
   }else if(d.type==='zr-done'){
     mpJob=null;
-    mpSetStatus('Concluido em '+new Date().toLocaleString('pt-BR')+': '+mpReceived+' cartas'+(mpStats&&mpStats.err?' · '+mpStats.err+' erros':'')+'. Ja esta no estoque (coluna Menor Liga).');
+    mpSetStatus('Concluido em '+new Date().toLocaleString('pt-BR')+': '+mpReceived+' cartas'+(mpStats&&mpStats.err?' · '+mpStats.err+' erros':'')+'. Ja esta no estoque (coluna Menor Liga) e no historico.');
     showToast('Menor da Liga atualizado');
+    setTimeout(function(){loadLigaTrend().then(renderInventory);},3000);
   }
 });
 
