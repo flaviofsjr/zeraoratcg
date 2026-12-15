@@ -4689,12 +4689,12 @@ function renderInventory(){
       ?'<span title="Ultima venda na Liga'+(inv.market_last_sale_date?' em '+mpFmtDate(inv.market_last_sale_date):'')+(inv.market_note?' - '+mpEsc(inv.market_note):'')+'">'+fmt(inv.market_price)+'</span>'
       :(prod&&prod.market_price?fmt(prod.market_price):'<span style="color:var(--text3)">-</span>');
     var lowOther='';var lm=inv.market_lowest_by_lang;
-    if(lm){lowOther=Object.keys(lm).filter(function(l){return l!==inv.language&&lm[l][inv.condition];}).map(function(l){return '\n'+(MP_LANG_LABEL[l]||l)+' '+inv.condition+': '+fmt(lm[l][inv.condition][0])+' ('+lm[l][inv.condition][1]+')';}).join('');}
+    if(lm){lowOther=Object.keys(lm).filter(function(l){return l!==inv.language&&lm[l][inv.condition]&&lm[l][inv.condition][0]!=null;}).map(function(l){return '\n'+(MP_LANG_LABEL[l]||l)+' '+inv.condition+': '+fmt(lm[l][inv.condition][0])+' ('+lm[l][inv.condition][1]+')';}).join('');}
     var lowDif=(inv.market_lowest_price>0&&inv.sale_price>0)?(inv.sale_price/inv.market_lowest_price-1)*100:null;
     var lowCell=inv.market_lowest_price!=null&&inv.market_lowest_price!==''
       ?'<span title="Menor anuncio na Liga: '+(inv.market_lowest_count||0)+' oferta(s) '+mpEsc((inv.condition||'')+' '+(inv.language||''))+(inv.market_lowest_at?' em '+new Date(inv.market_lowest_at).toLocaleString('pt-BR'):'')+mpEsc(lowOther)+'">'+fmt(inv.market_lowest_price)+'</span>'
         +(lowDif==null?'':'<br><span style="font-size:11px;font-weight:600;color:'+(lowDif>0?'var(--danger)':'var(--success)')+'">'+(lowDif>0?'+':'')+lowDif.toFixed(0)+'%</span>')
-      :(inv.market_lowest_at?'<span style="color:var(--text3)" title="Sem oferta nessa condicao e idioma">sem oferta</span>':'<span style="color:var(--text3)">-</span>');
+      :(inv.market_lowest_at?(inv.market_lowest_count>0?'<span style="color:var(--text3)" title="'+inv.market_lowest_count+' oferta(s) nessa condicao e idioma, mas o preco da mais barata nao foi lido">nao lido</span>':'<span style="color:var(--text3)" title="Sem oferta nessa condicao e idioma">sem oferta</span>'):'<span style="color:var(--text3)">-</span>');
     var marketQtyCell=inv.market_sold_qty!=null?inv.market_sold_qty:'<span style="color:var(--text3)">-</span>';
     var extrasBadge=inv.extras?'<span style="font-size:10px;background:#F3E8FF;color:#6B21A8;padding:1px 6px;border-radius:10px;font-weight:600;margin-left:4px">'+inv.extras+'</span>':''; var invLiga=invLigaUrl(inv); var ligaLink=invLiga?'<a href="'+invLiga+'" target="_blank" style="font-size:11px;color:var(--blue);margin-left:4px" title="'+(inv.liga_url?'Ver na Liga Pokemon':'Buscar na Liga Pokemon')+'"><i class="ti ti-external-link"></i></a>':''; var statusClass=inv.status==='Reservado'?'badge-mp':inv.status==='Em estoque'?'badge-nosale':inv.status==='A Caminho'?'badge-lp':isCollectionStatus(inv.status)?'badge-jp':inv.status==='Comodato'?'badge-comodato':'badge-nm';
     var statusLabel=inv.status||'A venda';
@@ -6258,7 +6258,7 @@ function exportInventory(){
 // o favorito pede a lista ao site, consulta o historico de vendas de cada carta (logado, devagar)
 // e devolve os resultados -> o site grava como propostas -> o usuario aprova o que quiser.
 var LIGA_ORIGIN_RE=/^https:\/\/(www\.)?ligapokemon\.com\.br$/;
-var mpJob=null,mpRunning=false,mpReceived=0,mpProposals=[],mpSelected=new Set(),mpNight=false,mpNightStats=null;
+var mpRenderT=null,mpJob=null,mpRunning=false,mpReceived=0,mpProposals=[],mpSelected=new Set(),mpNight=false,mpNightStats=null;
 
 // Codigo do favorito. Roda DENTRO da pagina da Liga. Precisa ser autocontido (vira um link javascript:).
 function zrLigaBookmarklet(){
@@ -6419,6 +6419,26 @@ function zrLigaBookmarklet(){
       pairs.forEach(function(p){glyph[p[0]]=p[1];if(pgPix){var q=p[0].split('|'),n=Object.keys(pgCss.css).filter(function(c){var z=pgCss.css[c];return z.x===+q[1]&&z.y===+q[2];})[0];if(n)addTpl(p[1],vecAt(pgPix,pgCss.css[n]));}});
       return true;
     }
+    function solve(live,eds){
+      var U=[];
+      live.forEach(function(s){var tk=tokens(s);if(!tk)return;tk.int.concat(tk.dec).forEach(function(k){if(k&&glyph[k]==null&&U.indexOf(k)<0)U.push(k);});});
+      if(!U.length||U.length>5)return;
+      var tks=live.map(function(s){return {s:s,tk:tokens(s),plain:(s.precoFinal||s.preco)?parseFloat(s.precoFinal||s.preco):null};});
+      var groups={};eds.forEach(function(e){var pr=e.price||{};Object.keys(pr).forEach(function(xk){if(pr[xk].m)groups[xk]=+pr[xk].m;});});
+      var asg={},best=[],bestScore=1e18,N=Math.pow(10,U.length);
+      var val=function(t){if(t.plain!=null)return t.plain;if(!t.tk||!t.tk.int.length)return null;var a='',b='';for(var i=0;i<t.tk.int.length;i++){var k=t.tk.int[i];var d=k==null?null:(glyph[k]!=null?glyph[k]:asg[k]);if(d==null)return null;a+=d;}for(i=0;i<t.tk.dec.length;i++){k=t.tk.dec[i];d=k==null?null:(glyph[k]!=null?glyph[k]:asg[k]);if(d==null)return null;b+=d;}return parseFloat(a+'.'+(b||'0'));};
+      for(var n=0;n<N;n++){
+        var x=n;U.forEach(function(k){asg[k]=String(x%10);x=Math.floor(x/10);});
+        var last=-1,bad=0,sum={},cnt={},ok=true;
+        for(var i=0;i<tks.length;i++){var v=val(tks[i]);if(v==null){ok=false;break;}if(v+0.001<last){bad++;if(bad>0)break;}last=v;var xk=String(+tks[i].s.extras||0);if(!(+tks[i].s.is_graded)){sum[xk]=(sum[xk]||0)+v;cnt[xk]=(cnt[xk]||0)+1;}}
+        if(!ok||bad)continue;
+        var sc=0;Object.keys(groups).forEach(function(xk){if(cnt[xk])sc+=Math.abs(sum[xk]/cnt[xk]-groups[xk]);});
+        if(sc<bestScore-0.005){bestScore=sc;best=[Object.assign({},asg)];}else if(Math.abs(sc-bestScore)<=0.005)best.push(Object.assign({},asg));
+      }
+      // so aceita se a media bater (diferenca < 1 centavo por variacao) e para os digitos em que todas as melhores combinacoes concordam
+      if(!best.length||bestScore>0.02*Math.max(1,Object.keys(groups).length))return;
+      U.forEach(function(k){var d=best[0][k];if(best.every(function(b){return b[k]===d;}))glyph[k]=d;});
+    }
     async function page(url){
       if(!(url in pageCache)){
         var h=await get(url,false),eds=null,stock=null;
@@ -6439,6 +6459,8 @@ function zrLigaBookmarklet(){
               if(pr[xk].g&&g.length>1)teach(g[g.length-1],pr[xk].g);
             });
           });
+          // 1b) digitos que faltam: testa as combinacoes que respeitam a ordem das ofertas e batem com a media (m) da Liga
+          try{solve(live,eds||[]);}catch(e){}
           // 2) decifra todas as ofertas; os precos tem que subir junto com a ordem (p)
           var last=-1;
           live.forEach(function(s){var v=decode(s);stats.offers++;if(v!=null){stats.decoded++;if(v+0.001<last)v=null;else last=v;}s._v=v;});
@@ -6721,6 +6743,12 @@ window.addEventListener('message',function(ev){
 });
 
 async function mpSaveResults(list){
+  // menor anuncio da Liga nao precisa de aprovacao: grava direto no estoque
+  list.forEach(function(x){
+    if(!x||!x.has_lowest)return;
+    var pl={market_lowest_price:x.lowest_price,market_lowest_count:x.lowest_count,market_lowest_by_lang:x.lowest_by_lang,market_lowest_at:new Date().toISOString()};
+    sb.from('inventory').update(pl).eq('id',x.inventory_id).then(function(r){if(r.error)return;var l=inventory.filter(function(i){return i.id===x.inventory_id;})[0];if(l){Object.assign(l,pl);clearTimeout(mpRenderT);mpRenderT=setTimeout(renderInventory,1500);}});
+  });
   // diagnostico temporario do campo de preco (ver MP_LOWEST_DIAG)
   list.forEach(function(x){if(x&&x.debug)sb.from('market_price_proposals').insert({user_id:currentUser.id,inventory_id:x.inventory_id,note:x.debug,status:'debug'}).then(function(){});});
   var rows=list.filter(function(x){return x&&x.inventory_id;}).map(function(x){
@@ -6798,7 +6826,7 @@ function mpLowestCell(p,inv){
     var rows=Object.keys(m).sort(function(a,b){return (a===inv.language?-1:0)-(b===inv.language?-1:0)||a.localeCompare(b);}).map(function(l){
       return '<tr><td style="padding:2px 6px;font-weight:'+(l===inv.language?'700':'400')+'">'+mpEsc(MP_LANG_LABEL[l]||l)+'</td>'+MP_CONDS.map(function(c){var v=m[l][c];
         var me=l===inv.language&&c===inv.condition;
-        return '<td style="padding:2px 6px;white-space:nowrap;'+(me?'background:var(--bg2);font-weight:700':'')+'">'+(v?fmt(v[0])+' <span style="color:var(--text3)">('+v[1]+')</span>':'<span style="color:var(--text3)">-</span>')+'</td>';}).join('')+'</tr>';
+        return '<td style="padding:2px 6px;white-space:nowrap;'+(me?'background:var(--bg2);font-weight:700':'')+'">'+(v?(v[0]!=null?fmt(v[0]):'<span title="preco nao lido">?</span>')+' <span style="color:var(--text3)">('+v[1]+')</span>':'<span style="color:var(--text3)">-</span>')+'</td>';}).join('')+'</tr>';
     }).join('');
     out+='<details style="margin-top:4px"><summary style="cursor:pointer;color:var(--text2)">por idioma e condição</summary><table style="font-size:11px;margin-top:4px"><tr><th></th>'+MP_CONDS.map(function(c){return '<th style="padding:2px 6px">'+c+'</th>';}).join('')+'</tr>'+rows+'</table><span style="color:var(--text3);font-size:11px">menor preço (nº de ofertas)</span></details>';
   }
