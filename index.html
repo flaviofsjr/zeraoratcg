@@ -926,6 +926,7 @@ tr:hover td{background:var(--bg2)}
       <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
         <button class="btn-primary" style="width:auto" onclick="mpStart()"><i class="ti ti-coin"></i> Atualizar menor da Liga</button>
         <button class="btn-secondary" style="width:auto" onclick="mpStart(30)" title="So as 30 cartas de maior preco de venda (~2 min)"><i class="ti ti-flask"></i> Só as 30 mais caras</button>
+        <button class="btn-secondary" style="width:auto" onclick="mpStart('naolidas')" title="So as cartas que tinham oferta na mesma condicao e idioma, mas cujo preco nao foi lido"><i class="ti ti-eye-question"></i> Só as não lidas</button>
         <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);cursor:pointer"><input type="checkbox" id="mpIncludeToday" style="width:auto"> Incluir as atualizadas recentemente</label>
         <span id="mpStatus" style="color:var(--text2)"></span>
       </div>
@@ -6622,9 +6623,15 @@ function openMarketModal(){
 function mpBuildJob(top){
   var Q={'M':1,'NM':2,'SP':3,'MP':4,'HP':5,'D':6};
   var el=inventory.filter(function(i){return (i.quantity_available||0)>0&&(!i.product_type||i.product_type==='Carta Avulsa')&&invLigaUrl(i);});
-  // Por padrao pula as cartas atualizadas nas ultimas 6 horas (evita repetir na mesma rodada/retomada)
-  var incl=document.getElementById('mpIncludeToday');
-  if(!(incl&&incl.checked)){var lim=Date.now()-6*3600000;el=el.filter(function(i){return !i.market_lowest_at||new Date(i.market_lowest_at).getTime()<lim;});}
+  // "So as nao lidas": tinha oferta na mesma condicao/idioma, mas o preco nao foi lido (ignora a regra das 6 horas)
+  if(top==='naolidas'){
+    el=el.filter(function(i){return i.market_lowest_at&&(i.market_lowest_price==null||i.market_lowest_price==='')&&(i.market_lowest_count||0)>0;});
+    top=0;
+  }else{
+    // Por padrao pula as cartas atualizadas nas ultimas 6 horas (evita repetir na mesma rodada/retomada)
+    var incl=document.getElementById('mpIncludeToday');
+    if(!(incl&&incl.checked)){var lim=Date.now()-6*3600000;el=el.filter(function(i){return !i.market_lowest_at||new Date(i.market_lowest_at).getTime()<lim;});}
+  }
   if(top)el.sort(function(a,b){return (parseFloat(b.sale_price)||0)-(parseFloat(a.sale_price)||0);});
   else el.sort(function(a,b){var da=a.market_lowest_at||'',db=b.market_lowest_at||'';return da<db?-1:da>db?1:0;});
   if(top)el=el.slice(0,top);
@@ -6653,6 +6660,7 @@ function mpOpenLowest(id){
 
 async function mpStart(top){
   var items=mpBuildJob(top);
+  if(!items.length&&top==='naolidas'){showToast('Nenhuma carta nao lida no momento');return;}
   if(!items.length){showToast((document.getElementById('mpIncludeToday')||{}).checked?'Nenhuma carta disponivel com link da Liga':'Todas as cartas foram atualizadas nas ultimas 6 horas. Para rodar de novo, marque "Incluir as atualizadas recentemente".','error');return;}
   var pages=new Set(items.map(function(i){return i.url;})).size;
   if(!confirm('Buscar o menor anuncio da Liga para '+items.length+' cartas ('+pages+' paginas)?\n\n'
