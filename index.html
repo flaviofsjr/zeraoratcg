@@ -920,13 +920,13 @@ tr:hover td{background:var(--bg2)}
         <li>Só na primeira vez: arraste este botão para a barra de favoritos do navegador →
           <a id="mpBookmarklet" href="#" onclick="event.preventDefault();showToast('Arraste este botao para a barra de favoritos');" style="display:inline-block;background:var(--amber);color:#2C1A00;font-weight:700;padding:3px 10px;border-radius:8px;text-decoration:none;margin-left:4px">Atualizar ZeraoraTCG</a></li>
         <li>Clique em <b>Atualizar menor da Liga</b>. A Liga abre em outra aba; nela, clique no favorito <b>Atualizar ZeraoraTCG</b>.</li>
-        <li>Deixe a aba da Liga aberta até terminar (~5 s por carta). O menor anúncio na mesma condição, idioma e extras vai direto para a coluna <b>Menor Liga</b> do estoque e para o histórico. Cartas já atualizadas hoje ficam de fora (a não ser que você marque a opção).</li>
+        <li>Deixe a aba da Liga aberta até terminar (~5 s por carta). O menor anúncio na mesma condição, idioma e extras vai direto para a coluna <b>Menor Liga</b> do estoque e para o histórico. Cartas atualizadas nas últimas 6 horas ficam de fora (a não ser que você marque a opção), então dá para retomar uma rodada interrompida sem repetir.</li>
         <li>Para ver uma carta só: na linha do estoque, clique no ícone <i class="ti ti-zoom-money"></i> <b>Menor na Liga</b> e, na aba que abrir, clique no mesmo favorito. Ele destaca a oferta mais barata.</li>
       </ol>
       <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
         <button class="btn-primary" style="width:auto" onclick="mpStart()"><i class="ti ti-coin"></i> Atualizar menor da Liga</button>
         <button class="btn-secondary" style="width:auto" onclick="mpStart(30)" title="So as 30 cartas de maior preco de venda (~2 min)"><i class="ti ti-flask"></i> Só as 30 mais caras</button>
-        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);cursor:pointer"><input type="checkbox" id="mpIncludeToday" style="width:auto"> Incluir as já atualizadas hoje</label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);cursor:pointer"><input type="checkbox" id="mpIncludeToday" style="width:auto"> Incluir as atualizadas recentemente</label>
         <span id="mpStatus" style="color:var(--text2)"></span>
       </div>
       <details style="margin-top:8px">
@@ -6608,9 +6608,9 @@ function openMarketModal(){
 function mpBuildJob(top){
   var Q={'M':1,'NM':2,'SP':3,'MP':4,'HP':5,'D':6};
   var el=inventory.filter(function(i){return (i.quantity_available||0)>0&&(!i.product_type||i.product_type==='Carta Avulsa')&&invLigaUrl(i);});
-  // Por padrao pula as cartas que ja foram atualizadas hoje (a nao ser que a opcao esteja marcada)
+  // Por padrao pula as cartas atualizadas nas ultimas 6 horas (evita repetir na mesma rodada/retomada)
   var incl=document.getElementById('mpIncludeToday');
-  if(!(incl&&incl.checked)){var hoje=ligaToday();el=el.filter(function(i){if(!i.market_lowest_at)return true;var d=new Date(i.market_lowest_at);var ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');return ds!==hoje;});}
+  if(!(incl&&incl.checked)){var lim=Date.now()-6*3600000;el=el.filter(function(i){return !i.market_lowest_at||new Date(i.market_lowest_at).getTime()<lim;});}
   if(top)el.sort(function(a,b){return (parseFloat(b.sale_price)||0)-(parseFloat(a.sale_price)||0);});
   else el.sort(function(a,b){var da=a.market_lowest_at||'',db=b.market_lowest_at||'';return da<db?-1:da>db?1:0;});
   if(top)el=el.slice(0,top);
@@ -6639,7 +6639,7 @@ function mpOpenLowest(id){
 
 async function mpStart(top){
   var items=mpBuildJob(top);
-  if(!items.length){showToast((document.getElementById('mpIncludeToday')||{}).checked?'Nenhuma carta disponivel com link da Liga':'Todas as cartas ja foram atualizadas hoje. Para rodar de novo, marque "Incluir as ja atualizadas hoje".','error');return;}
+  if(!items.length){showToast((document.getElementById('mpIncludeToday')||{}).checked?'Nenhuma carta disponivel com link da Liga':'Todas as cartas foram atualizadas nas ultimas 6 horas. Para rodar de novo, marque "Incluir as atualizadas recentemente".','error');return;}
   var pages=new Set(items.map(function(i){return i.url;})).size;
   if(!confirm('Buscar o menor anuncio da Liga para '+items.length+' cartas ('+pages+' paginas)?\n\n'
     +'- Mesma condicao, idioma e extras de cada carta, mais o quadro por idioma e condicao.\n'
