@@ -6334,7 +6334,7 @@ function zrLigaBookmarklet(){
     }
     return null;
   }
-  async function run(items,origin){
+  async function run(items,origin,ingest){
     window.__zrRun=true;
     // mantem a tela/PC acordados enquanto a aba da Liga estiver na frente
     var keepAwake=function(){try{if(navigator.wakeLock&&document.visibilityState==='visible')navigator.wakeLock.request('screen').catch(function(){});}catch(e){}};
@@ -6344,10 +6344,27 @@ function zrLigaBookmarklet(){
     var QC={1:'M',2:'NM',3:'SP',4:'MP',5:'HP',6:'D'};
     var LM={'PT-BR':[8,11],'PT':[8,11],'EN':[2],'JP':[6],'CH':[10,12],'FR':[4],'ES':[3],'DE':[1],'IT':[5],'KO':[7],'KR':[7]};
     var newRes=function(it){return {inventory_id:it.id,lowest_price:null,lowest_count:null,lowest_by_lang:null,lowest_note:'',has_lowest:false};};
-    var send=function(res){
-      results.push(res);
+    // Grava direto no banco (funcao liga_ingest com a chave do usuario). Se falhar, a aba do site grava como antes.
+    var buf=[],nSaved=0,directOk=!!(ingest&&ingest.key);
+    async function flush(){
+      if(!buf.length)return;
+      var batch=buf.splice(0,buf.length);
+      if(directOk){
+        for(var a=0;a<3;a++){
+          try{
+            var r=await fetch(ingest.url+'/rest/v1/rpc/liga_ingest',{method:'POST',headers:{'apikey':ingest.anon,'Authorization':'Bearer '+ingest.anon,'Content-Type':'application/json'},body:JSON.stringify({p_key:ingest.key,p_rows:batch})});
+            if(r.ok){batch.forEach(function(x){x.saved=true;});nSaved+=batch.length;break;}
+            if(r.status>=400&&r.status<500){directOk=false;break;}
+          }catch(e){if(a===2)directOk=false;}
+          await sleep(2000);
+        }
+      }
+      batch.forEach(function(x){try{if(!op.closed)op.postMessage({type:'zr-result',result:x},origin);}catch(e){}});
+    }
+    var send=async function(res){
+      results.push(res);buf.push(res);
       if(results.length%25===0){try{localStorage.setItem('zr_results',JSON.stringify(results));}catch(e){}}
-      try{if(!op.closed)op.postMessage({type:'zr-result',result:res},origin);}catch(e){}
+      if(buf.length>=5)await flush();
     };
     // ---- Precos da Liga: na maioria das ofertas o preco vem como "pedacos" de uma imagem de digitos (precoCss).
     // Cada pedaco e uma classe CSS com background-position numa imagem (sprite) que muda a cada pagina.
@@ -6542,15 +6559,16 @@ function zrLigaBookmarklet(){
         if(!pg.ok)res.lowest_note='Liga nao respondeu';
         else lowest(it,pg,res);
       }catch(err){res.lowest_note='Erro: '+err.message;}
-      send(res);
+      await send(res);
     }
+    await flush();
     try{if(!op.closed)op.postMessage({type:'zr-done',count:results.length},origin);}catch(e){}
-    finish('Concluido: '+items.length+' cartas. Precos decifrados: '+stats.decoded+' de '+stats.offers+' ofertas.'+(op.closed?'<br>A aba do ZeraoraTCG foi fechada; copie os resultados e cole la.':' Ja esta gravado no estoque.'));
+    finish('Concluido: '+items.length+' cartas. Precos decifrados: '+stats.decoded+' de '+stats.offers+' ofertas.'+(nSaved>=results.length?' Tudo gravado direto no banco.':(op.closed?'<br>A aba do ZeraoraTCG foi fechada; copie os resultados e cole la.':' Gravado direto no banco: '+nSaved+' de '+results.length+'; o resto foi pela aba do site.')));
   }
   say('Aguardando a lista de cartas do ZeraoraTCG...');
   window.addEventListener('message',function(ev){
     if(ev.source!==op||!ev.data||ev.data.type!=='zr-job'||window.__zrRun)return;
-    run(ev.data.items,ev.origin);
+    run(ev.data.items,ev.origin,ev.data.ingest||null);
   });
   op.postMessage({type:'zr-ready'},'*');
 }
@@ -6560,6 +6578,7 @@ function mpSetStatus(t){var el=document.getElementById('mpStatus');if(el)el.text
 var MP_LANG_LABEL={'PT-BR':'Português','PT/EN':'Português/Inglês','EN':'Inglês','JP':'Japonês','CH':'Chinês','KO':'Coreano','FR':'Francês','ES':'Espanhol','DE':'Alemão','IT':'Italiano'};
 
 function openMarketModal(){
+  if(currentUser)mpGetIngestKey();
   document.getElementById('mpBookmarklet').href='javascript:'+encodeURIComponent('('+zrLigaBookmarklet.toString()+')();void 0');
   openModal('marketModal');
 }
@@ -6672,16 +6691,30 @@ function mpApply(res){
   });
 }
 
+// Chave para o favorito gravar direto no banco (criada uma vez por usuario)
+var mpIngestKey=null;
+function mpGetIngestKey(){
+  if(mpIngestKey)return Promise.resolve(mpIngestKey);
+  return sb.from('liga_ingest_keys').select('key').eq('user_id',currentUser.id).maybeSingle().then(function(r){
+    if(r.data&&r.data.key){mpIngestKey=r.data.key;return mpIngestKey;}
+    return sb.from('liga_ingest_keys').insert({user_id:currentUser.id}).select('key').single().then(function(r2){mpIngestKey=r2.data?r2.data.key:null;return mpIngestKey;});
+  }).catch(function(){return null;});
+}
 window.addEventListener('message',function(ev){
   if(!LIGA_ORIGIN_RE.test(ev.origin))return;
   var d=ev.data||{};
   if(d.type==='zr-ready'){
     if(!currentUser)return;
     if(!mpJob){mpJob=mpBuildJob();mpStats={ok:0,err:0};mpReceived=0;}
-    ev.source.postMessage({type:'zr-job',items:mpJob},ev.origin);
+    var src=ev.source,org=ev.origin,job=mpJob;
+    mpGetIngestKey().then(function(key){
+      src.postMessage({type:'zr-job',items:job,ingest:key?{url:SUPA_URL,anon:SUPA_KEY,key:key}:null},org);
+    });
     mpSetStatus('Atualizacao iniciada: 0 de '+mpJob.length+'...');
   }else if(d.type==='zr-result'&&d.result){
-    mpReceived++;mpApply(d.result);
+    mpReceived++;
+    if(d.result.saved){if(mpStats)mpStats.ok++;var l=inventory.filter(function(i){return i.id===d.result.inventory_id;})[0];if(l&&d.result.has_lowest){Object.assign(l,{market_lowest_price:d.result.lowest_price,market_lowest_count:d.result.lowest_count,market_lowest_by_lang:d.result.lowest_by_lang,market_lowest_approx:!!d.result.lowest_approx,market_lowest_at:new Date().toISOString()});clearTimeout(mpRenderT);mpRenderT=setTimeout(renderInventory,1500);}}
+    else mpApply(d.result);
     mpSetStatus('Menor da Liga: '+mpReceived+' de '+(mpJob?mpJob.length:'?')+' cartas'+(mpStats&&mpStats.err?' · '+mpStats.err+' erros':'')+'...');
   }else if(d.type==='zr-done'){
     mpJob=null;
