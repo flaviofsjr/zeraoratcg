@@ -174,15 +174,27 @@ async function loadImg(url){
   if(!url)return null;
   if(imgCache[url])return imgCache[url];
   imgCache[url]=(async function(){
-    try{
-      // data: (foto colada/enviada e salva dentro do registro) e hosts com CORS liberado vao direto;
-      // o resto passa pelo img-proxy (que so aceita hosts da lista dele).
-      var direct=/^data:image\//.test(url)||/^https:\/\/(flagcdn\.com|cpvmidouwpfvugelffza\.supabase\.co\/storage)\//.test(url);
-      var resp=direct?await fetch(url,{mode:'cors'})
-        :await fetch(SUPA_URL+'/functions/v1/img-proxy?url='+encodeURIComponent(url),{headers:{'Authorization':'Bearer '+session.access_token,'apikey':SUPA_KEY}});
-      if(!resp.ok)return null;
-      return await createImageBitmap(await resp.blob());
-    }catch(e){console.warn('Imagem falhou',url,e);return null;}
+    async function tryUrl(u,viaProxy){
+      try{
+        var r=viaProxy
+          ?await fetch(SUPA_URL+'/functions/v1/img-proxy?url='+encodeURIComponent(u),{headers:{'Authorization':'Bearer '+session.access_token,'apikey':SUPA_KEY}})
+          :await fetch(u,{mode:'cors'});
+        if(!r.ok)return null;
+        return await createImageBitmap(await r.blob());
+      }catch(e){return null;}
+    }
+    // data: (foto colada/enviada e salva dentro do registro) e hosts com CORS liberado vao direto;
+    // o resto passa pelo img-proxy (que so aceita hosts da lista dele).
+    var direct=/^data:image\//.test(url)||/^https:\/\/(flagcdn\.com|cpvmidouwpfvugelffza\.supabase\.co\/storage)\//.test(url);
+    if(direct)return await tryUrl(url,false);
+    var bmp=null;
+    // TCGdex: primeiro a copia guardada no Storage (bucket card-images, mesmo caminho)
+    var m=url.match(/^https:\/\/assets\.tcgdex\.net\/(.+?)(?:\/(?:high|low)\.(?:webp|png|jpg))?\/?$/i);
+    if(m)bmp=await tryUrl(SUPA_URL+'/storage/v1/object/public/card-images/'+m[1]+'/high.webp',false);
+    if(!bmp)bmp=await tryUrl(url,true);          // img-proxy (guarda copia da TCGdex no Storage)
+    if(!bmp)bmp=await tryUrl(url,false);         // ultimo recurso: direto, se o site liberar CORS
+    if(!bmp)console.warn('Imagem falhou',url);
+    return bmp;
   })();
   return imgCache[url];
 }
