@@ -6326,13 +6326,15 @@ function zrLigaBookmarklet(){
     else say('Abra a Liga pelo botao <b>Atualizar menor da Liga</b> do ZeraoraTCG e clique neste favorito de novo.');
     return;
   }
+  // Ritmo entre cartas: comeca em ~4-6 s e fica mais lento a cada bloqueio da Liga (ate ~14-16 s)
+  var gap=4000,lastWhy='';
   async function get(u){
     for(var a=0;a<3;a++){
       try{
         var r=await fetch(u,{credentials:'include'});var t=await r.text();
-        if(t.length<20000){await sleep(3000);continue;}
-        await sleep(1000);return t;
-      }catch(e){await sleep(5000);}
+        if(r.status===429||r.status===403||t.length<20000){lastWhy='HTTP '+r.status+', '+t.length+' bytes';await sleep(r.status===429?20000:6000);continue;}
+        await sleep(gap+Math.random()*2000);return t;
+      }catch(e){lastWhy='falha de rede';await sleep(8000);}
     }
     return null;
   }
@@ -6683,9 +6685,11 @@ function zrLigaBookmarklet(){
           else{res.lowest_note='Liga nao respondeu';await send(res);done++;}
           if(fails>=3){
             pauses++;fails=0;
-            if(pauses>6){stopped=true;break;}
-            var until=Date.now()+5*60000;
-            while(Date.now()<until){say('A Liga parou de responder (provavel limite de consultas).<br>Pausa '+pauses+' de 6: volto a tentar em '+Math.ceil((until-Date.now())/60000)+' min.<br><span style="opacity:.75">'+done+' de '+items.length+' prontas.</span>');await sleep(15000);}
+            if(pauses>10){stopped=true;break;}
+            // cada bloqueio deixa o ritmo mais lento e a pausa mais longa (5, 10, 15, 20 min...)
+            gap=Math.min(gap+3000,14000);
+            var until=Date.now()+Math.min(5*pauses,20)*60000;
+            while(Date.now()<until){say('A Liga parou de responder (provavel limite de consultas).<br>Pausa '+pauses+' de 10: volto a tentar em '+Math.ceil((until-Date.now())/60000)+' min, mais devagar (~'+Math.round(gap/1000+1)+' s por carta).<br><span style="opacity:.75">'+done+' de '+items.length+' prontas. Resposta da Liga: '+lastWhy+'</span>');await sleep(15000);}
           }
           continue;
         }
@@ -6697,7 +6701,7 @@ function zrLigaBookmarklet(){
     await flush();
     if(stopped){
       try{if(!op.closed)op.postMessage({type:'zr-done',count:results.length},origin);}catch(e){}
-      finish('A Liga continuou bloqueando depois de 6 pausas. Parei em '+done+' de '+items.length+' cartas (gravadas: '+nSaved+').<br>Rode de novo mais tarde: ele comeca pelas que faltaram.');
+      finish('A Liga continuou bloqueando depois de 10 pausas. Parei em '+done+' de '+items.length+' cartas (gravadas: '+nSaved+').<br>Rode de novo mais tarde: ele comeca pelas que faltaram.');
       return;
     }
     try{if(!op.closed)op.postMessage({type:'zr-done',count:results.length},origin);}catch(e){}
