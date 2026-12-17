@@ -99,7 +99,7 @@ tr:hover td{background:var(--bg2)}
 .badge-nm{background:#EAF3DE;color:#27500A}.badge-lp{background:#E6F1FB;color:#0C447C}
 .badge-mp{background:#FAEEDA;color:#633806}.badge-hp{background:#FCEBEB;color:#791F1F}
 .badge-ptbr{background:#EEEDFE;color:#3C3489}.badge-en{background:#E1F5EE;color:#085041}.badge-jp{background:#FAECE7;color:#712B13}.badge-fr{background:#E8F4FD;color:#1565C0}.badge-ch{background:#FFF3E0;color:#E65100}
-.badge-sale{background:#EAF3DE;color:#27500A}.badge-comodato{background:#F3E8FF;color:#6B21A8}.badge-nosale{background:#F1EFE8;color:#5F5E5A}
+.badge-sale{background:#EAF3DE;color:#27500A}.badge-comodato{background:#F3E8FF;color:#6B21A8}.badge-cartinha{background:#FFF4CC;color:#7A5200}.badge-nosale{background:#F1EFE8;color:#5F5E5A}
 .badge-carta{background:#EBF5FF;color:#1a56db}.badge-lacrado{background:#EEEDFE;color:#3C3489}
 .badge-acessorio{background:#FAEEDA;color:#633806}.badge-lote{background:#F1EFE8;color:#444}
 .modal-bg{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:200;align-items:flex-start;justify-content:center;padding:1.5rem 0.5rem;overflow-y:auto}
@@ -302,7 +302,7 @@ tr:hover td{background:var(--bg2)}
         <select id="filterInvType" onchange="renderInventory()"><option value="">Todos tipos</option><option>Carta Avulsa</option><option>Lacrado</option><option>Acessorio</option><option>Lote</option></select>
         <select id="filterInvLang" onchange="renderInventory()"><option value="">Todos idiomas</option><option>PT-BR</option><option>EN</option><option>JP</option><option>FR</option><option>CH</option></select>
         <select id="filterInvCond" onchange="renderInventory()"><option value="">Todas condicoes</option><option>M</option><option>NM</option><option>SP</option><option>MP</option><option>HP</option><option>D</option></select>
-        <select id="filterInvStatus" onchange="renderInventory()"><option value="">Todos status</option><option>A venda</option><option>Reservado</option><option>Em estoque</option><option>A Caminho</option><option>Coleção: Zeraora</option><option>Coleção: Verônica</option><option>Coleção: Pokedex</option><option>Comodato</option></select>
+        <select id="filterInvStatus" onchange="renderInventory()"><option value="">Todos status</option><option>A venda</option><option>Reservado</option><option>Em estoque</option><option>A Caminho</option><option>Coleção: Zeraora</option><option>Coleção: Verônica</option><option>Coleção: Pokedex</option><option>Comodato</option><option>Cartinha.gg</option></select>
         <select id="filterInvSupplier" onchange="renderInventory()"><option value="">Todos fornecedores</option></select>
         <select id="filterInvSet" onchange="renderInventory()" style="max-width:220px"><option value="">Todas coleções</option></select>
         <select id="filterInvCat" onchange="renderInventory()"><option value="">Todas categorias</option><option>Pokemon Comum</option><option>Treinador Comum</option><option>Energia</option><option>EX</option><option>Arte Rara</option><option>Promo</option><option value="__none__">Sem categoria</option></select>
@@ -882,7 +882,7 @@ tr:hover td{background:var(--bg2)}
       <div class="form-field"><label>Custo unitario</label><input type="text" id="inv-edit-cost" readonly style="background:var(--bg2)"></div>
       <div class="form-field"><label>Preco de venda (R$)</label><input type="number" id="inv-edit-price" placeholder="0.00" step="0.01" oninput="updateInvMarginPreview()"></div>
       <div class="form-field"><label>Margem estimada</label><input type="text" id="inv-edit-margin" readonly style="background:var(--bg2)"></div>
-      <div class="form-field"><label>Status</label><select id="inv-edit-status" onchange="invEditStatusChange()"><option value="A venda">A venda</option><option value="Reservado">Reservado</option><option value="Em estoque">Em estoque</option><option value="A Caminho">A Caminho</option><option value="Coleção: Zeraora">Coleção: Zeraora</option><option value="Coleção: Verônica">Coleção: Verônica</option><option value="Coleção: Pokedex">Coleção: Pokedex</option><option value="Comodato">Comodato</option></select></div>
+      <div class="form-field"><label>Status</label><select id="inv-edit-status" onchange="invEditStatusChange()"><option value="A venda">A venda</option><option value="Reservado">Reservado</option><option value="Em estoque">Em estoque</option><option value="A Caminho">A Caminho</option><option value="Coleção: Zeraora">Coleção: Zeraora</option><option value="Coleção: Verônica">Coleção: Verônica</option><option value="Coleção: Pokedex">Coleção: Pokedex</option><option value="Comodato">Comodato</option><option value="Cartinha.gg">Cartinha.gg</option></select></div>
       <div class="form-field"><label>Ajuste da condição <span id="inv-edit-cond-base" style="color:var(--text3);font-weight:400"></span></label><select id="inv-edit-cond-mod"><option value="">Sem ajuste</option><option value="+">+ (topo da faixa)</option><option value="-">− (no limite)</option></select></div>
       <div class="form-field"><label>Categoria</label><select id="inv-edit-category"><option value="">Sem categoria</option><option>Pokemon Comum</option><option>Treinador Comum</option><option>Energia</option><option>EX</option><option>Arte Rara</option><option>Promo</option></select></div>
       <div class="form-field"><label>Data de recebimento</label><input type="date" id="inv-edit-received" title="Quando o item chegou. Em branco enquanto estiver A Caminho."></div>
@@ -1380,6 +1380,7 @@ tr:hover td{background:var(--bg2)}
           <option value="A Caminho">A Caminho</option>
           <option value="Coleção: Zeraora">Coleção: Zeraora</option><option value="Coleção: Verônica">Coleção: Verônica</option><option value="Coleção: Pokedex">Coleção: Pokedex</option>
           <option value="Comodato">Comodato</option>
+          <option value="Cartinha.gg">Cartinha.gg</option>
         </select>
       </div>
       <div class="form-field"><label>Categoria</label>
@@ -4713,7 +4714,7 @@ function renderInventory(){
         +(lowDif==null?'':'<br><span style="font-size:11px;font-weight:600;color:'+(lowDif>0?'var(--danger)':'var(--success)')+'" title="Seu preco de venda vs o menor da Liga">'+(lowDif>0?'+':'')+lowDif.toFixed(0)+'%</span>')
         +ligaTrendHtml(inv)
       :(inv.market_lowest_at?(inv.market_lowest_count>0?'<span style="color:var(--text3)" title="'+inv.market_lowest_count+' oferta(s) nessa condicao e idioma, mas o preco da mais barata nao foi lido">nao lido</span>':'<span style="color:var(--text3)" title="Sem oferta nessa condicao e idioma">sem oferta</span>'):'<span style="color:var(--text3)">-</span>');
-    var extrasBadge=inv.extras?'<span style="font-size:10px;background:#F3E8FF;color:#6B21A8;padding:1px 6px;border-radius:10px;font-weight:600;margin-left:4px">'+inv.extras+'</span>':''; var invLiga=invLigaUrl(inv); var ligaLink=invLiga?'<a href="'+invLiga+'" target="_blank" style="font-size:11px;color:var(--blue);margin-left:4px" title="'+(inv.liga_url?'Ver na Liga Pokemon':'Buscar na Liga Pokemon')+'"><i class="ti ti-external-link"></i></a>':''; var statusClass=inv.status==='Reservado'?'badge-mp':inv.status==='Em estoque'?'badge-nosale':inv.status==='A Caminho'?'badge-lp':isCollectionStatus(inv.status)?'badge-jp':inv.status==='Comodato'?'badge-comodato':'badge-nm';
+    var extrasBadge=inv.extras?'<span style="font-size:10px;background:#F3E8FF;color:#6B21A8;padding:1px 6px;border-radius:10px;font-weight:600;margin-left:4px">'+inv.extras+'</span>':''; var invLiga=invLigaUrl(inv); var ligaLink=invLiga?'<a href="'+invLiga+'" target="_blank" style="font-size:11px;color:var(--blue);margin-left:4px" title="'+(inv.liga_url?'Ver na Liga Pokemon':'Buscar na Liga Pokemon')+'"><i class="ti ti-external-link"></i></a>':''; var statusClass=inv.status==='Reservado'?'badge-mp':inv.status==='Em estoque'?'badge-nosale':inv.status==='A Caminho'?'badge-lp':isCollectionStatus(inv.status)?'badge-jp':inv.status==='Comodato'?'badge-comodato':inv.status==='Cartinha.gg'?'badge-cartinha':'badge-nm';
     var statusLabel=inv.status||'A venda';
     return '<tr>'
       +'<td><input type="checkbox" class="inv-select-box" value="'+inv.id+'" '+(selectedInvIds.has(inv.id)?'checked':'')+' onchange="toggleInvSelect(\''+inv.id+'\',this.checked)"></td>'
@@ -9323,7 +9324,8 @@ var INV_STATUS_CARDS=[
   {st:'Coleção: Zeraora', label:'Coleção: Zeraora',  color:'#712B13', border:'#C99A7A'},
   {st:'Coleção: Verônica',label:'Coleção: Verônica', color:'#712B13', border:'#C99A7A'},
   {st:'Coleção: Pokedex', label:'Coleção: Pokedex',  color:'#712B13', border:'#C99A7A'},
-  {st:'Comodato',         label:'Comodato',          color:'#6B21A8', border:'#C4A3E8', costLabel:'Repasse', hint:'Cartas de terceiros vendidas por nos.'}
+  {st:'Comodato',         label:'Comodato',          color:'#6B21A8', border:'#C4A3E8', costLabel:'Repasse', hint:'Cartas de terceiros vendidas por nos.'},
+  {st:'Cartinha.gg',      label:'Cartinha.gg',       color:'#7A5200', border:'#E8C547', hint:'Cartas em leilao no Cartinha.gg (fora do fichario e dos anuncios).'}
 ];
 function normInvStatus(st){st=st||'A venda';return st==='Pokedex'?'Coleção: Pokedex':st;}
 function isCollectionStatus(st){return st==='Pokedex'||String(st||'').indexOf('Coleção:')===0;}
