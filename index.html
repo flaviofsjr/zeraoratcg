@@ -6326,7 +6326,7 @@ function zrLigaBookmarklet(){
     else say('Abra a Liga pelo botao <b>Atualizar menor da Liga</b> do ZeraoraTCG e clique neste favorito de novo.');
     return;
   }
-  // Ritmo entre cartas: comeca em ~4-6 s e fica mais lento a cada bloqueio da Liga (ate ~14-16 s)
+  // Ritmo entre cartas: comeca em ~4-6 s e fica mais lento a cada bloqueio da Liga (ate ~12-14 s)
   var gap=4000,lastWhy='';
   async function get(u){
     for(var a=0;a<3;a++){
@@ -6686,10 +6686,19 @@ function zrLigaBookmarklet(){
           if(fails>=3){
             pauses++;fails=0;
             if(pauses>10){stopped=true;break;}
-            // cada bloqueio deixa o ritmo mais lento e a pausa mais longa (5, 10, 15, 20 min...)
-            gap=Math.min(gap+3000,14000);
-            var until=Date.now()+Math.min(5*pauses,20)*60000;
-            while(Date.now()<until){say('A Liga parou de responder (provavel limite de consultas).<br>Pausa '+pauses+' de 10: volto a tentar em '+Math.ceil((until-Date.now())/60000)+' min, mais devagar (~'+Math.round(gap/1000+1)+' s por carta).<br><span style="opacity:.75">'+done+' de '+items.length+' prontas. Resposta da Liga: '+lastWhy+'</span>');await sleep(15000);}
+            // cada bloqueio deixa o ritmo um pouco mais lento e a pausa um pouco mais longa (1, 2, 3 min... ate 4 min).
+            // Durante a pausa, testa a Liga a cada ~40 s com uma unica consulta: se ela voltar, segue na hora.
+            gap=Math.min(gap+2000,12000);
+            var until=Date.now()+Math.min(pauses,4)*60000,probeAt=Date.now()+40000,back=false,probeU=(queue[0]||it).url;
+            while(Date.now()<until){
+              var left=Math.max(1,Math.round((until-Date.now())/1000));
+              say('A Liga parou de responder (provavel limite de consultas).<br>Pausa '+pauses+' de 10: volto em ate '+(left>=60?Math.ceil(left/60)+' min':left+' s')+' (testo a cada ~40 s e sigo assim que ela responder), mais devagar (~'+Math.round(gap/1000+1)+' s por carta).<br><span style="opacity:.75">'+done+' de '+items.length+' prontas. Resposta da Liga: '+lastWhy+'</span>');
+              if(Date.now()>=probeAt){
+                probeAt=Date.now()+40000;
+                try{var pr=await fetch(probeU,{credentials:'include'}),pt=await pr.text();if(pr.ok&&pt.length>=20000){back=true;break;}lastWhy='HTTP '+pr.status+', '+pt.length+' bytes';}catch(e){}
+              }
+              await sleep(5000);
+            }
           }
           continue;
         }
