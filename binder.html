@@ -20,6 +20,18 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .content{padding:1.5rem;max-width:1800px;margin:0 auto;width:100%}
 .filters{display:flex;gap:8px;margin-bottom:1.25rem;flex-wrap:wrap}
 .filters input,.filters select{padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text);font-size:13px;outline:none}
+.ms-wrap{position:relative;display:inline-block}
+.ms-btn{padding:8px 30px 8px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--bg);color:var(--text);font-size:13px;cursor:pointer;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis;text-align:left;font-family:inherit;position:relative;min-width:120px}
+.ms-btn:after{content:'';position:absolute;right:11px;top:50%;margin-top:-3px;border:4px solid transparent;border-top:5px solid var(--text2)}
+.ms-btn.ms-on{border-color:var(--amber);background:#FFF8E6;color:#2C1A00;font-weight:600}
+.ms-panel{display:none;position:absolute;left:0;top:calc(100% + 4px);z-index:60;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:0 6px 20px rgba(0,0,0,0.12);padding:8px;min-width:220px;max-width:min(340px,calc(100vw - 24px))}
+.ms-panel.open{display:block}
+.ms-list{max-height:300px;overflow-y:auto}
+.ms-panel label{display:flex;gap:7px;align-items:center;font-size:13px;padding:6px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.ms-panel label:hover{background:var(--bg2)}
+.ms-panel .ms-search{width:100%;margin-bottom:6px;padding:6px 9px;border:1px solid var(--border);border-radius:6px;font-size:12px;box-sizing:border-box;background:var(--bg);color:var(--text)}
+.ms-actions{display:flex;justify-content:space-between;border-top:1px solid var(--border);margin-top:6px;padding-top:6px;font-size:12px}
+.ms-actions a{color:var(--blue);cursor:pointer}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
 .card{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px;display:flex;flex-direction:column;gap:0;transition:transform .2s,box-shadow .2s}
 .card:hover{transform:translateY(-2px);box-shadow:0 4px 16px rgba(0,0,0,0.1)}
@@ -237,9 +249,6 @@ function trkSearch(){
 }
 function trkBindUi(){
   document.getElementById('filterName').addEventListener('input',trkSearch);
-  ['filterType','filterCat','filterSet','filterLang','filterCond'].forEach(function(id){
-    document.getElementById(id).addEventListener('change',function(e){if(e.target.value)track('filter',{meta:{field:id.replace('filter','').toLowerCase(),value:e.target.value}});});
-  });
   document.getElementById('filterSort').addEventListener('change',function(e){track('sort',{meta:{value:e.target.value}});});
   document.getElementById('headerWa').addEventListener('click',function(){track('click_whatsapp');trkFlush();});
   document.addEventListener('click',function(e){
@@ -356,7 +365,8 @@ function updateCatFilter(){
   sel.innerHTML='<option value="">Todas categorias</option>'+CAT_ORDER.filter(function(c){return counts[c];}).map(function(c){
     return '<option value="'+c+'">'+CAT_LABEL[c]+' ('+counts[c]+')</option>';
   }).join('');
-  sel.style.display=Object.keys(counts).length?'':'none';
+  msPrune('filterCat');
+  msShow('filterCat',Object.keys(counts).length>0);
 }
 
 // Colecoes (set) exibidas no fichario, com a quantidade disponivel de cada
@@ -371,8 +381,8 @@ function updateSetFilter(){
     var e=s.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
     return '<option value="'+e+'">'+e+' ('+counts[s]+')</option>';
   }).join('');
-  if(current&&counts[current])sel.value=current;
-  sel.style.display=names.length?'':'none';
+  msPrune('filterSet');
+  msShow('filterSet',names.length>0);
 }
 
 function updateStats(){
@@ -427,25 +437,31 @@ function mergeIdenticalItems(items){
   return out;
 }
 
+// Filtros de multipla escolha: cada filtro guarda uma lista de valores (vazia = todos)
+var MULTI_FILTERS={filterType:'product_type',filterCat:'card_category',filterSet:'set_name',filterLang:'language',filterCond:'condition'};
+function itemField(i,field){return field==='set_name'?(i.set_name||'').trim():(i[field]||'');}
+function passFilters(i,nameF,skip){
+  if(nameF&&i.name.toLowerCase().indexOf(nameF)===-1)return false;
+  for(var id in MULTI_FILTERS){
+    if(id===skip)continue;
+    var vals=MS_STATE[id]||[];
+    if(vals.length&&vals.indexOf(itemField(i,MULTI_FILTERS[id]))===-1)return false;
+  }
+  return true;
+}
 function filterItems(){
   var nameF=(document.getElementById('filterName').value||'').toLowerCase();
-  var typeF=document.getElementById('filterType').value;
-  var langF=document.getElementById('filterLang').value;
-  var condF=document.getElementById('filterCond').value;
-  var catF=document.getElementById('filterCat').value;
-  var setF=document.getElementById('filterSet').value;
   var sortF=document.getElementById('filterSort').value;
-  var filtered=allItems.filter(function(i){
-    if(nameF&&i.name.toLowerCase().indexOf(nameF)===-1)return false;
-    if(typeF&&i.product_type!==typeF)return false;
-    if(langF&&i.language!==langF)return false;
-    if(condF&&i.condition!==condF)return false;
-    if(catF&&i.card_category!==catF)return false;
-    if(setF&&(i.set_name||'').trim()!==setF)return false;
-    return true;
+  var filtered=allItems.filter(function(i){return passFilters(i,nameF,null);});
+  // Quantidade disponivel de cada opcao considerando os outros filtros (para o painel mostrar so o que existe)
+  Object.keys(MULTI_FILTERS).forEach(function(id){
+    var f=MULTI_FILTERS[id],av={};
+    allItems.forEach(function(i){if(passFilters(i,nameF,id)){var v=itemField(i,f);if(v)av[v]=(av[v]||0)+(i.quantity_available||0);}});
+    MS_AVAIL[id]=av;
   });
+  var anyMulti=Object.keys(MULTI_FILTERS).some(function(id){return (MS_STATE[id]||[]).length;});
   var merged=mergeIdenticalItems(filtered);
-  shownKits=(typeF||langF||condF||catF||setF)?[]:allKits.filter(function(k){
+  shownKits=anyMulti?[]:allKits.filter(function(k){
     return !nameF||k.name.toLowerCase().indexOf(nameF)!==-1||k.cards.some(function(c){return (c.name||'').toLowerCase().indexOf(nameF)!==-1;});
   });
   merged.sort(function(a,b){
@@ -455,6 +471,96 @@ function filterItems(){
   });
   renderItems(merged);
 }
+
+// ---- Filtro de multipla escolha (mesmo modelo do Estoque no app) ----
+// Transforma um <select> em botao com lista de checkboxes; as opcoes sao lidas do <select> ao abrir.
+var MS_STATE={},MS_AVAIL={};
+function msInit(id){
+  var sel=document.getElementById(id);
+  if(!sel||sel.getAttribute('data-ms'))return;
+  sel.setAttribute('data-ms','1');
+  sel.style.display='none';
+  MS_STATE[id]=[];
+  var wrap=document.createElement('div');
+  wrap.className='ms-wrap';wrap.id=id+'_ms';
+  wrap.innerHTML='<button type="button" class="ms-btn" onclick="msOpen(\''+id+'\',event)"></button><div class="ms-panel" onclick="event.stopPropagation()"></div>';
+  sel.parentNode.insertBefore(wrap,sel.nextSibling);
+  msLabel(id);
+}
+function msShow(id,on){var w=document.getElementById(id+'_ms');if(w)w.style.display=on?'':'none';}
+function msPrune(id){
+  var sel=document.getElementById(id);if(!sel)return;
+  var ok={};Array.prototype.forEach.call(sel.options,function(o){ok[o.value]=1;});
+  MS_STATE[id]=(MS_STATE[id]||[]).filter(function(v){return ok[v];});
+  msLabel(id);
+}
+function msOpts(id,onlyAvail){
+  var sel=document.getElementById(id);
+  var av=MS_AVAIL[id],vals=MS_STATE[id]||[];
+  var opts=Array.prototype.slice.call(sel.options).filter(function(o){return o.value!=='';}).map(function(o){return {v:o.value,t:o.textContent.replace(/\s*\(\d+\)$/,'')};});
+  if(!onlyAvail||!av)return opts;
+  // So opcoes que existem com os outros filtros (as ja marcadas ficam sempre, para poder desmarcar)
+  return opts.filter(function(o){return av[o.v]||vals.indexOf(o.v)!==-1;}).map(function(o){return {v:o.v,t:o.t+' ('+(av[o.v]||0)+')'};});
+}
+function msEsc(t){return String(t).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');}
+function msLabel(id){
+  var wrap=document.getElementById(id+'_ms');if(!wrap)return;
+  var sel=document.getElementById(id);
+  var vals=MS_STATE[id]||[];
+  var all=sel.options[0]?sel.options[0].textContent:'Todos';
+  var names=vals.map(function(v){var o=msOpts(id).filter(function(x){return x.v===v;})[0];return o?o.t:v;});
+  var txt=!vals.length?all:(vals.length===1||names.join(' + ').length<=26?names.join(' + '):vals.length+' selecionados');
+  var btn=wrap.querySelector('.ms-btn');
+  btn.textContent=txt;btn.title=vals.length?names.join(', '):'';
+  btn.classList.toggle('ms-on',!!vals.length);
+}
+function msOpen(id,ev){
+  if(ev)ev.stopPropagation();
+  var panel=document.querySelector('#'+id+'_ms .ms-panel');
+  var wasOpen=panel.classList.contains('open');
+  msClose();
+  if(wasOpen)return;
+  var opts=msOpts(id,true);
+  panel.innerHTML=(opts.length>10?'<input type="text" class="ms-search" placeholder="Filtrar opções..." oninput="msSearch(this)">':'')
+    +'<div class="ms-list">'+msListHtml(id)+'</div>'
+    +'<div class="ms-actions"><a onclick="msClear(\''+id+'\')">Limpar</a><a onclick="msClose()">Fechar</a></div>';
+  panel.classList.add('open');
+  // No celular, se o painel passar da borda direita, alinha pela direita do botao
+  panel.style.left='0';panel.style.right='auto';
+  var r=panel.getBoundingClientRect();
+  if(r.right>window.innerWidth-8){panel.style.left='auto';panel.style.right='0';}
+}
+function msListHtml(id){
+  var vals=MS_STATE[id]||[];
+  var opts=msOpts(id,true);
+  if(!opts.length)return '<div style="font-size:12px;color:var(--text3);padding:4px 6px">Sem opções</div>';
+  return opts.map(function(o){
+    return '<label data-t="'+msEsc(o.t.toLowerCase())+'"><input type="checkbox" '+(vals.indexOf(o.v)!==-1?'checked':'')+' data-v="'+msEsc(o.v)+'" onchange="msToggle(\''+id+'\',this.getAttribute(\'data-v\'),this.checked)"> '+msEsc(o.t)+'</label>';
+  }).join('');
+}
+function msSearch(inp){
+  var q=inp.value.toLowerCase();
+  inp.parentNode.querySelectorAll('.ms-list label').forEach(function(l){l.style.display=l.getAttribute('data-t').indexOf(q)!==-1?'':'none';});
+}
+function msClose(){document.querySelectorAll('.ms-panel.open').forEach(function(p){p.classList.remove('open');});}
+function msToggle(id,v,on){
+  var vals=MS_STATE[id]||[];
+  var has=vals.indexOf(v)!==-1;
+  if(on&&!has){vals.push(v);if(typeof track==='function')track('filter',{meta:{field:id.replace('filter','').toLowerCase(),value:v}});}
+  if(!on&&has)vals.splice(vals.indexOf(v),1);
+  MS_STATE[id]=vals;
+  msChanged(id);
+}
+function msClear(id){MS_STATE[id]=[];msChanged(id);}
+function msChanged(id){
+  msLabel(id);
+  filterItems();
+  // Atualiza a lista aberta (contagens mudam com os outros filtros)
+  var list=document.querySelector('#'+id+'_ms .ms-panel.open .ms-list');
+  if(list){var q=list.parentNode.querySelector('.ms-search');list.innerHTML=msListHtml(id);if(q&&q.value)msSearch(q);}
+}
+document.addEventListener('click',function(){msClose();});
+Object.keys(MULTI_FILTERS).forEach(msInit);
 
 var shownKits=[];
 function renderItems(items){
