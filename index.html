@@ -936,6 +936,19 @@ tr:hover td{background:var(--bg2)}
         <button class="btn-secondary" style="width:auto;margin-top:6px" onclick="mpImportPasted()">Importar resultados colados</button>
       </details>
     </div>
+    <div style="background:var(--bg2);border-radius:var(--radius);padding:12px 14px;font-size:13px;line-height:1.55;margin-top:12px">
+      <b>Cotar uma lista (lote de terceiros)</b>
+      <div style="color:var(--text2);font-size:12px;margin:2px 0 8px">Cole uma carta por linha, com nome e número (ex.: <i>Moira 142/131</i>, <i>Tepig MEP 050 Promo</i>, <i>Mewtwo 059/142 Reverse Foil</i>). Linhas repetidas ou "(Cópia)" somam a quantidade. Usa o mesmo favorito, mas <b>não grava nada no estoque</b>: o resultado fica só nesta tabela.</div>
+      <textarea id="mqList" rows="6" style="width:100%;font-size:12px" placeholder="Cole a lista aqui"></textarea>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">
+        <label style="font-size:12px;color:var(--text2)">Condição <select id="mqCond" style="width:auto"><option>M</option><option selected>NM</option><option>SP</option><option>MP</option><option>HP</option><option>D</option></select></label>
+        <label style="font-size:12px;color:var(--text2)">Idioma <select id="mqLang" style="width:auto"><option selected>PT-BR</option><option>EN</option><option>JP</option><option>CH</option><option>FR</option><option>ES</option></select></label>
+        <label style="font-size:12px;color:var(--text2)">Oferta a <input type="number" id="mqPct" value="65" min="1" max="100" style="width:60px" oninput="mqRender()">% da Liga</label>
+        <button class="btn-primary" style="width:auto" onclick="mqStart()"><i class="ti ti-list-search"></i> Cotar na Liga</button>
+        <span id="mqStatus" style="color:var(--text2)"></span>
+      </div>
+      <div id="mqResult" style="margin-top:10px"></div>
+    </div>
     <div class="modal-actions">
       <button class="btn-secondary" onclick="closeModal('marketModal')">Fechar</button>
     </div>
@@ -6737,6 +6750,7 @@ var MP_LANG_LABEL={'PT-BR':'Português','PT/EN':'Português/Inglês','EN':'Ingl�
 
 function openMarketModal(){
   if(currentUser)mpGetIngestKey();
+  setTimeout(mqRender,0);
   document.getElementById('mpBookmarklet').href='javascript:'+encodeURIComponent('('+zrLigaBookmarklet.toString()+')();void 0');
   openModal('marketModal');
 }
@@ -6781,6 +6795,7 @@ function mpOpenLowest(id){
 }
 
 async function mpStart(top){
+  mqActive=false;
   var items=mpBuildJob(top);
   if(!items.length&&top==='naolidas'){showToast('Nenhuma carta nao lida no momento');return;}
   if(!items.length){showToast((document.getElementById('mpIncludeToday')||{}).checked?'Nenhuma carta disponivel com link da Liga':'Todas as cartas foram atualizadas nas ultimas 6 horas. Para rodar de novo, marque "Incluir as atualizadas recentemente".','error');return;}
@@ -6868,6 +6883,96 @@ function mpGetIngestKey(){
     return sb.from('liga_ingest_keys').insert({user_id:currentUser.id}).select('key').single().then(function(r2){mpIngestKey=r2.data?r2.data.key:null;return mpIngestKey;});
   }).catch(function(){return null;});
 }
+// ---- Cotacao de lista (lote de terceiros): mesmo favorito da Liga, mas o resultado fica so na tela (nao grava no estoque)
+var mqItems=null,mqActive=false;
+try{mqItems=JSON.parse(localStorage.getItem('zr_quote')||'null');}catch(e){mqItems=null;}
+function mqSave(){try{localStorage.setItem('zr_quote',JSON.stringify(mqItems));}catch(e){}}
+// Le uma linha "Nome NNN/TTT descricao" ou "Nome MEP 050 Promo" / "Nome SVP 216" / "Nome Promo 018"
+function mqParseLine(line){
+  var l=String(line||'').replace(/\s+/g,' ').trim();if(!l)return null;
+  l=l.replace(/\s*\(?C[óo]pia(\s*\d+)?\)?\s*$/i,'').trim();
+  var m=l.match(/^(.+?)\s+(\d{1,3}\/\d{1,3})\b\s*(.*)$/),name,num,code='',desc;
+  if(m){name=m[1];num=m[2];desc=m[3];}
+  else{
+    m=l.match(/^(.+?)\s+(MEP|SVP|SWSH|SM|XY|BW)\s*(\d{1,3})\b\s*(.*)$/i)||l.match(/^(.+?)\s+(Promo)\s+(\d{1,3})\b\s*(.*)$/i);
+    if(!m)return {raw:line.trim(),name:l,num:'',code:'',extras:'',err:'Sem número'};
+    name=m[1];var pre=m[2].toUpperCase();code=(pre==='PROMO'?'':pre)+m[3];num='';desc=m[4];
+  }
+  name=name.replace(/\s+(ex|EX|V|VMAX|VSTAR|GX)$/,function(x){return x.replace(/EX$/,'ex');}).trim();
+  var d=(desc||'').toLowerCase(),ex='';
+  if(/reverse|pok[eé]bola|pokeball|master ?ball/.test(d))ex='Reverse Foil';else if(/foil|holo/.test(d))ex='Foil';
+  return {raw:line.trim(),name:name,num:num,code:code,extras:ex,desc:(desc||'').replace(/\?/g,'').trim()};
+}
+function mqLigaUrl(it){
+  var full=it.num?it.name+' ('+it.num+')':'';
+  if(full){var pr=prodByNameLiga(full);if(pr&&pr.liga_url)return pr.liga_url;}
+  if(it.num)return 'https://www.ligapokemon.com.br/?view=cards/search&card='+encodeURIComponent(full);
+  return 'https://www.ligapokemon.com.br/?view=cards%2Fsearch&tipo=1&card='+encodeURIComponent(it.name)+(it.code?'&numero='+encodeURIComponent(it.code):'');
+}
+function mqStart(){
+  var lines=(document.getElementById('mqList').value||'').split(/\n/);
+  var cond=document.getElementById('mqCond').value,lang=document.getElementById('mqLang').value;
+  var Q={'M':1,'NM':2,'SP':3,'MP':4,'HP':5,'D':6},map={},list=[];
+  lines.forEach(function(ln){
+    var it=mqParseLine(ln);if(!it)return;
+    var k=(it.name+'|'+(it.num||it.code)+'|'+it.extras).toLowerCase();
+    if(map[k]){map[k].qty++;return;}
+    it.qty=1;it.cond=cond;it.lang=lang;it.id='q'+list.length;it.url=it.err?'':mqLigaUrl(it);
+    map[k]=it;list.push(it);
+  });
+  if(!list.length){showToast('Cole a lista de cartas primeiro','error');return;}
+  mqItems=list;mqSave();mqRender();
+  var job=list.filter(function(i){return i.url;}).map(function(i){
+    var n=i.num?i.num.split('/')[0]:i.code.replace(/^[A-Z]+/,'');
+    return {id:i.id,name:i.name+(i.num?' ('+i.num+')':i.code?' '+i.code:''),url:i.url,num:i.code||n,q:Q[cond]||2,lang:lang,extras:i.extras};
+  });
+  var pages=new Set(job.map(function(i){return i.url;})).size;
+  if(!confirm('Cotar '+job.length+' cartas na Liga ('+cond+' · '+lang+')?\n\nLeva cerca de '+Math.max(1,Math.ceil(pages*5/60))+' min. Nada sera gravado no estoque.\nNa aba da Liga que abrir, clique no favorito "Atualizar ZeraoraTCG" e deixe as duas abas abertas ate terminar.'))return;
+  mpJob=job;mqActive=true;mpReceived=0;mpStats={ok:0,err:0};
+  var w=window.open('https://www.ligapokemon.com.br/','zrLiga');
+  if(!w){showToast('O navegador bloqueou a nova aba. Permita pop-ups para este site.','error');mqActive=false;mpJob=null;return;}
+  mqSetStatus('Liga aberta em outra aba. Nela, clique no favorito "Atualizar ZeraoraTCG".');
+}
+function mqSetStatus(t){var el=document.getElementById('mqStatus');if(el)el.textContent=t;}
+function mqApply(res){
+  if(!mqItems)return;var it=mqItems.filter(function(i){return i.id===res.inventory_id;})[0];if(!it)return;
+  it.done=true;it.low=res.lowest_price;it.approx=!!res.lowest_approx;it.count=res.lowest_count;it.note=res.lowest_note||'';
+  // sem oferta na condicao escolhida: guarda a menor em qualquer condicao do idioma, como referencia
+  it.alt=null;
+  if(it.low==null&&res.lowest_by_lang){var LL={'PT-BR':['PT-BR','PT/EN']}[it.lang]||[it.lang],best=null;
+    LL.forEach(function(l){var m=res.lowest_by_lang[l]||{};Object.keys(m).forEach(function(q){var v=m[q]&&m[q][0];if(v!=null&&(best==null||v<best.v))best={v:v,q:q};});});
+    if(best)it.alt=best;}
+  mqSave();clearTimeout(mqRender._t);mqRender._t=setTimeout(mqRender,400);
+}
+function mqRender(){
+  var box=document.getElementById('mqResult');if(!box)return;
+  if(!mqItems||!mqItems.length){box.innerHTML='';return;}
+  var pct=(parseFloat((document.getElementById('mqPct')||{}).value)||65)/100;
+  var tot=0,qt=0,ok=0,miss=0,cnt=0;
+  var rows=mqItems.slice().sort(function(a,b){return ((b.low||0)*b.qty)-((a.low||0)*a.qty);}).map(function(i){
+    cnt+=i.qty;var sub=i.low!=null?i.low*i.qty:null;if(sub!=null){tot+=sub;qt+=i.qty;ok++;}else if(i.done||i.err)miss++;
+    var st=i.err?'<span style="color:var(--danger)">'+mpEsc(i.err)+'</span>':!i.done?'<span style="color:var(--text3)">aguardando</span>'
+      :i.low!=null?(i.approx?'≈ ':'')+fmt(i.low):(i.alt?'<span style="color:var(--text3)" title="Sem oferta '+mpEsc(i.cond)+'; menor no idioma em '+i.alt.q+'">sem '+mpEsc(i.cond)+' ('+i.alt.q+' '+fmt(i.alt.v)+')</span>':'<span style="color:var(--text3)">sem oferta</span>');
+    return '<tr><td>'+mpEsc(i.name)+' <span style="color:var(--text3)">'+mpEsc(i.num||i.code)+'</span>'+(i.extras?' <span style="font-size:11px;color:var(--text2)">'+mpEsc(i.extras)+'</span>':'')+'</td>'
+      +'<td style="text-align:center">'+i.qty+'</td><td style="text-align:right;white-space:nowrap">'+st+'</td><td style="text-align:center">'+(i.count!=null?i.count:'')+'</td>'
+      +'<td style="text-align:right;white-space:nowrap">'+(sub!=null?fmt(sub):'')+'</td>'
+      +'<td style="font-size:11px;color:var(--text3)">'+(i.url?'<a href="'+mpEsc(i.url)+'" target="_blank" title="Abrir na Liga"><i class="ti ti-external-link"></i></a> ':'')+mpEsc(i.note||'')+'</td></tr>';
+  }).join('');
+  box.innerHTML='<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:6px;font-size:13px">'
+    +'<span><b>'+cnt+'</b> cartas ('+mqItems.length+' diferentes)</span>'
+    +'<span>Com preço: <b>'+qt+'</b>'+(miss?' · sem preço: '+miss:'')+'</span>'
+    +'<span>Soma na Liga: <b>'+fmt(tot)+'</b></span>'
+    +'<span>A '+Math.round(pct*100)+'%: <b style="color:var(--amber-dark)">'+fmt(tot*pct)+'</b></span>'
+    +'<a style="cursor:pointer;color:var(--blue)" onclick="mqExport()">Baixar CSV</a></div>'
+    +'<div style="max-height:360px;overflow:auto"><table style="width:100%;font-size:12px"><thead><tr><th>Carta</th><th>Qtd</th><th style="text-align:right">Menor Liga</th><th>Ofertas</th><th style="text-align:right">Subtotal</th><th>Obs.</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+function mqExport(){
+  if(!mqItems)return;
+  var rows=[['Carta','Numero','Extras','Qtd','Condicao','Idioma','Menor Liga','Aproximado','Ofertas','Subtotal','Obs','Link Liga']];
+  mqItems.forEach(function(i){rows.push([i.name,i.num||i.code,i.extras,i.qty,i.cond,i.lang,i.low!=null?i.low:'',i.approx?'sim':'',i.count!=null?i.count:'',i.low!=null?(i.low*i.qty).toFixed(2):'',i.err||i.note||'',i.url||'']);});
+  exportCSV(rows,'cotacao_lote_liga.csv');
+}
+
 window.addEventListener('message',function(ev){
   if(!LIGA_ORIGIN_RE.test(ev.origin))return;
   var d=ev.data||{};
@@ -6881,10 +6986,18 @@ window.addEventListener('message',function(ev){
     }
     if(!mpJob){mpJob=mpBuildJob();mpStats={ok:0,err:0};mpReceived=0;}
     var src=ev.source,org=ev.origin,job=mpJob;
+    if(mqActive){src.postMessage({type:'zr-job',items:job,ingest:null},org);mqSetStatus('Cotação iniciada: 0 de '+job.length+'...');return;}
     mpGetIngestKey().then(function(key){
       src.postMessage({type:'zr-job',items:job,ingest:key?{url:SUPA_URL,anon:SUPA_KEY,key:key}:null},org);
     });
     mpSetStatus('Atualizacao iniciada: 0 de '+mpJob.length+'...');
+  }else if(d.type==='zr-result'&&d.result&&mqActive){
+    mpReceived++;mqApply(d.result);
+    mqSetStatus('Cotação: '+mpReceived+' de '+(mpJob?mpJob.length:'?')+' cartas...');
+  }else if(d.type==='zr-done'&&mqActive){
+    mqActive=false;mpJob=null;mqRender();
+    mqSetStatus('Cotação concluída em '+new Date().toLocaleString('pt-BR')+'.');
+    showToast('Cotação da lista concluída');
   }else if(d.type==='zr-result'&&d.result){
     mpReceived++;
     if(d.result.saved){if(mpStats)mpStats.ok++;var l=inventory.filter(function(i){return i.id===d.result.inventory_id;})[0];if(l&&d.result.has_lowest){Object.assign(l,{market_lowest_price:d.result.lowest_price,market_lowest_count:d.result.lowest_count,market_lowest_by_lang:d.result.lowest_by_lang,market_lowest_approx:!!d.result.lowest_approx,market_lowest_at:new Date().toISOString()});clearTimeout(mpRenderT);mpRenderT=setTimeout(renderInventory,1500);}}
