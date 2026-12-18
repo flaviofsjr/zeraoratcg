@@ -10382,7 +10382,10 @@ function renderDRE2(){
   var h='<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">'
     +'<span style="font-size:13px;color:var(--text2)">Ano</span>'+finYearSelect('dre2YearSel',dre2Year,'dre2Year=this.value;renderDRE2()')
     +'<span style="font-size:12px;color:var(--text3)">Competência: vendas pela data da venda, frete pela data do envio, despesas pela data da despesa. Trocas ficam fora.</span></div>';
-  h+='<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th style="text-align:left;padding:5px 6px;background:var(--bg2);border-bottom:2px solid var(--border);min-width:230px">Linha</th>';
+  // Colunas de tamanho fixo: a da linha tem largura própria e os 12 meses + total dividem o resto por igual
+  h+='<div style="overflow-x:auto"><table style="width:100%;min-width:1600px;table-layout:fixed;border-collapse:collapse;font-size:13px">'
+    +'<colgroup><col style="width:280px">'+months.map(function(){return '<col>';}).join('')+'<col></colgroup>'
+    +'<thead><tr><th style="text-align:left;padding:5px 6px;background:var(--bg2);border-bottom:2px solid var(--border)">Linha</th>';
   months.forEach(function(m){h+='<th style="'+cell+';background:var(--bg2);border-bottom:2px solid var(--border)">'+m.label+'</th>';});
   h+='<th style="'+cell+';background:var(--amber);border-bottom:2px solid var(--amber-dark);color:#000;font-weight:800">Total '+dre2Year+'</th></tr></thead><tbody>';
   rows.forEach(function(r){
