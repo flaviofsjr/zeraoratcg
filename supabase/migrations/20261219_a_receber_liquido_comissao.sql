@@ -1,0 +1,4 @@
+-- 19/12/2026: "a receber" das vendas passa a ser líquido da comissão/taxa retida pelo canal (ex.: Cartinha.gg 7% + R$ 2).
+-- v_order_balances ganha as colunas withheld (comissão do pedido) e net_total (total − comissão); open_amount usa o líquido.
+-- sync_sale_paid_from_allocations marca a venda como paga quando o recebido cobre o líquido.
+-- (Aplicado no projeto via migrations order_balances_net_of_commission e sale_paid_sync_net_of_commission.)

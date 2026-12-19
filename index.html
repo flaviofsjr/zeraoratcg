@@ -10058,7 +10058,7 @@ function cashRenderPendencias(){
     +'<div class="metric"><div class="metric-label"><i class="ti ti-receipt"></i> Despesas/fretes sem pagamento</div><div class="metric-value red">'+fmt(sum(exps,'amount'))+'</div><div style="font-size:11px;color:var(--text3);margin-top:4px">'+exps.length+' lançamento(s)</div></div>';
   var row=function(o,kind){
     return '<tr><td><span class="order-badge">'+orderCode(kind,o.order_no)+'</span>'+(o.before_cash_start?' <span style="font-size:10px;color:var(--text3)">antes do caixa</span>':'')+'</td><td>'+cashFmtDate(o.order_date)+'</td><td>'+escShip(o.counterpart||'-')+'</td><td>'+o.items+'</td>'
-      +'<td style="text-align:right">'+fmt(o.total)+'</td><td style="text-align:right">'+fmt(o.allocated)+'</td><td style="text-align:right;font-weight:700">'+fmt(o.open_amount)+'</td>'
+      +'<td style="text-align:right">'+fmt(o.total)+(parseFloat(o.withheld||0)>0?'<div style="font-size:10px;color:var(--text3)" title="Comissão/taxa retida pelo canal: o valor a receber já vem descontado">− '+fmt(o.withheld)+' de taxa</div>':'')+'</td><td style="text-align:right">'+fmt(o.allocated)+'</td><td style="text-align:right;font-weight:700">'+fmt(o.open_amount)+'</td>'
       +'<td><button class="btn-small" onclick="cashOpenPay({mode:\''+(kind==='sale'?'receber':'pagar')+'\',orderNos:['+o.order_no+']})">'+(kind==='sale'?'Receber':'Pagar')+'</button></td></tr>';
   };
   var empty=function(c,t){return '<tr><td colspan="'+c+'"><div class="empty-state" style="padding:14px"><i class="ti ti-check"></i>'+t+'</div></td></tr>';};
@@ -10530,7 +10530,7 @@ function renderDRE2(){
 // ---------- BALANCO ----------
 var bal2Orders=null;
 async function bal2LoadOrders(){
-  var r=await fetchAllRows(function(){return sb.from('v_order_balances').select('target_kind,order_no,order_date,total,before_cash_start,open_amount').eq('user_id',currentUser.id).order('order_no');},'saldos de pedidos');
+  var r=await fetchAllRows(function(){return sb.from('v_order_balances').select('target_kind,order_no,order_date,total,net_total,before_cash_start,open_amount').eq('user_id',currentUser.id).order('order_no');},'saldos de pedidos');
   bal2Orders=r.data||[];
 }
 
@@ -10564,7 +10564,7 @@ function bal2Compute(year,month){
     var k=o.target_kind+':'+o.order_no;
     if(o.target_kind==='pedido_venda'){
       // Pedido anterior ao caixa: o que estava em aberto no inicio = em aberto hoje + o que ja foi recebido pelo caixa
-      var owed=o.before_cash_start?parseFloat(o.open_amount||0)+(allocAll[k]||0):parseFloat(o.total||0);
+      var owed=o.before_cash_start?parseFloat(o.open_amount||0)+(allocAll[k]||0):parseFloat(o.net_total!=null?o.net_total:(o.total||0));
       r.receivable+=Math.max(owed-(allocUpTo[k]||0),0);
     }else if(!o.before_cash_start){
       r.payable+=Math.max(parseFloat(o.total||0)-(allocUpTo[k]||0),0);
